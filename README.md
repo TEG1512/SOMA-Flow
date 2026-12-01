@@ -182,6 +182,7 @@ python -m soma_flow.evaluation.causal_intervention --gen v8      # 인과 개입
 
 전체 표와 타 로컬 모델 비교·측정 조건: [docs/results.md](docs/results.md)
 한계와 다음 과제: [docs/limitations.md](docs/limitations.md)
+다음 단계 학습 데이터 후보: [docs/dataset_candidates.md](docs/dataset_candidates.md)
 
 ## 한계 (요약)
 
