@@ -15,7 +15,6 @@
 |---|---|---|---|---|---|---|
 | [KSS](https://huggingface.co/datasets/Bingsu/KSS_Dataset) | A | ko | 약 12시간, 1명 | 전문 성우, 44.1 kHz | CC BY-NC-SA 4.0 | |
 | [DataoceanAI 한국어 다화자 합성 코퍼스](https://dataoceanai.com/datasets/tts/korea-korean-multi-speaker-speech-synthesis-corpus/) | A | ko | 26.84시간, 29명 | 전문 스튜디오, 48 kHz 24-bit | **유료** | 공개 데이터 중 한국어 스튜디오 다화자는 찾지 못함 |
-| [Hi-Fi TTS](https://www.openslr.org/109/) | A | en | 약 291.6시간, 10명 | 44.1 kHz (96 kHz 녹음 후 변환) | CC BY 4.0 | LibriVox 기반, 화자당 16~53시간 |
 | [DailyTalk](https://github.com/keonlee9420/dailytalk) | A | en | 약 20시간, 대화 2,541개 | 44.1 kHz | CC BY-SA 4.0 (저자는 학술용으로 안내) | 대화체 |
 | [CSMSC (Data Baker)](https://arxiv.org/pdf/2010.09275v3) | A | zh | 12시간, 1명 | 48 kHz | (미확인) | |
 | [HiFiTTS-2](https://www.isca-archive.org/interspeech_2025/langman25_interspeech.html) 44.1 kHz | B | en | 약 31,700시간 | LibriVox 오디오북, 대역폭으로 선별 | CC BY 4.0 (2차 자료) | 일반인 낭독이라 녹음 상태 편차 |
@@ -59,12 +58,12 @@
 ## 4. 합계 (확인된 시간 기준)
 | 품질 | 시간 | 주요 구성 |
 |---|---|---|
-| **A** | **약 710시간** | Hi-Fi TTS 292 · EARS 100 · GTSinger 81 · Expresso 41 · SMIIP-NV 33 · M4Singer 30 · 그 밖의 스튜디오 데이터 |
+| **A** | **약 420시간** | EARS 100 · GTSinger 81 · Expresso 41 · SMIIP-NV 33 · M4Singer 30 · 그 밖의 스튜디오 데이터 |
 | B | 약 46,200시간 | HiFiTTS-2 31,700 · WenetSpeech4TTS 12,800 · CoreaSpeech 700 · LibriTTS-R 585 · SingNet 321 · ESD 29 · Zeroth 52 |
 | C | 약 50,450시간 | ReazonSpeech 35,000 · Emilia-YODAS 7,300 · AIHub 대화·강의 약 8,000 · 비언어 148 |
-| **전체** | **약 97,000시간** | |
+| **전체** | **약 97,100시간** | |
 
-- **A 등급은 전체의 1% 미만**입니다. 스튜디오 품질 데이터는 대부분 수십 시간 규모입니다.
+- **A 등급은 전체의 0.5% 미만**입니다. (Hi-Fi TTS 원본 약 292시간은 이미 학습에 쓰고 있어 후보에서 뺐습니다.) 스튜디오 품질 데이터는 대부분 수십 시간 규모입니다.
 - 한국어는 A가 KSS(12시간)와 유료 DataoceanAI(27시간)뿐이고, 대부분 B·C입니다. 한국어 A 등급을 늘리려면 **AIHub 014 같은 스튜디오 녹음 TTS 데이터를 더 찾거나 직접 녹음을 의뢰**해야 합니다.
 - 악보가 있는 노래는 PJS를 빼면 모두 비상업 또는 연구 한정입니다.
 
