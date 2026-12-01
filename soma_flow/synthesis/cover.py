@@ -185,7 +185,7 @@ def _artic_arg(a):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("song")
-    ap.add_argument("--ckpt", default="singvc_v6c_latest.pt")
+    ap.add_argument("--ckpt", default="gen:v8", help="노래 모델: gen:v8 = 통합 모델 V8(연구 측정 설정, 보코더도 V8) · singvc_….pt = 예전 단독 노래 모델")
     ap.add_argument("--dev", default="cuda:1")
     ap.add_argument("--key", type=float, default=0.0, help="자동 옥타브 맞춤 위에 더할 반음")
     ap.add_argument("--steps", type=int, default=32)
