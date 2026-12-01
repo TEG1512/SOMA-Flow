@@ -18,16 +18,14 @@ SOMA Flow V8로 생성한 **노래 커버**, **말하기 합성**, **발성기�
 <details open>
 <summary><b>반주 포함 완성본 (Stereo)</b></summary>
 
-<!-- 01_cocktail_love_cover.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/392500d5-8790-4ed3-9db1-3939e5d9b6f9
 
 </details>
 
 <details>
 <summary><b>보컬 단독 (Mono — 음색·발음 확인용)</b></summary>
 
-<!-- 02_cocktail_love_vocal.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/060f325c-9820-4554-a65b-318b22af3e43
 
 </details>
 
@@ -42,23 +40,19 @@ SOMA Flow V8로 생성한 **노래 커버**, **말하기 합성**, **발성기�
 
 **01. "오늘 날씨가 정말 맑아서 산책하기 딱 좋은 것 같아요."**
 
-<!-- 03_speech_daily_weather.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/cacda1ac-93ad-485b-9d12-c23e421cf93f
 
 **02. "어제 본 영화가 생각보다 훨씬 재미있어서 한 번 더 보고 싶어요."**
 
-<!-- 04_speech_daily_movie.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/c4bf2ba9-43eb-4bf8-bce1-62e417e59e22
 
 **03. "고양이가 창문 앞에 앉아서 하루 종일 밖을 구경하고 있어요."**
 
-<!-- 05_speech_daily_cat.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/2a9d1c06-0473-46c6-9ab8-ad3cfc3369cb
 
 **04. "천천히 해도 괜찮으니까 너무 걱정하지 마세요."**
 
-<!-- 06_speech_daily_comfort.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/19288ca2-6141-480d-869a-02ce07477465
 
 </details>
 
@@ -67,18 +61,15 @@ SOMA Flow V8로 생성한 **노래 커버**, **말하기 합성**, **발성기�
 
 **05. "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 장 공장장이에요."**
 
-<!-- 07_speech_tongue_twister_1.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/9e951317-704b-496d-84e5-b16ee32f43c0
 
 **06. "경찰청 철창살은 외철창살이고 검찰청 철창살은 쌍철창살이에요."**
 
-<!-- 08_speech_tongue_twister_2.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/4707b7cf-2183-4ebd-93cc-95eb9c2240bc
 
 **07. "닭볶음탕에 넓적한 당면을 넣었더니 국물이 걸쭉하게 졸아들었어요."**
 
-<!-- 09_speech_complex_cooking.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/da3a6b91-a71f-4f2e-a9db-3189afd34d7a
 
 </details>
 
@@ -91,33 +82,27 @@ SOMA Flow V8로 생성한 **노래 커버**, **말하기 합성**, **발성기�
 
 **00. 기준점 (δ = 0)**
 
-<!-- 10_artic_baseline.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/05761be7-0ce4-4b8f-943c-e5f30fbd94c0
 
 **01. 성도 길이 (vtl) −2σ** — 공명관을 짧게
 
-<!-- 11_artic_vtl_short_m2.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/bb8f1113-112d-4d5b-872a-c1d240cfc39a
 
 **02. 성도 길이 (vtl) +2σ** — 공명관을 길게
 
-<!-- 12_artic_vtl_long_p2.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/4ae28c3b-237f-4483-bab5-0720407e0436
 
 **03. 음원 기울기 (tilt) +2σ** — 고역 에너지 증가(밝게)
 
-<!-- 13_artic_tilt_bright_p2.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/5ef82545-2e0c-4e50-9a0a-cf96d90a1989
 
 **04. 숨 섞임 (aper) +2σ** — 비주기 기식 증가
 
-<!-- 14_artic_aper_breathy_p2.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/3111fe9f-7e5b-4153-b84b-14a070146df1
 
 **05. 비강 (nasal) +2σ** — 콧소리 공명 증가
 
-<!-- 15_artic_nasal_p2.mp4 -->
-*(영상 업로드 예정)*
+https://github.com/user-attachments/assets/ccb94b74-8704-4439-82d1-a53223565686
 
 </details>
 
