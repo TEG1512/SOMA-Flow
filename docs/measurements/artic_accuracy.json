@@ -1,0 +1,98 @@
+{
+ "desc": "원본 STFT 직접 계산 vs 128밴드 멜 역산 지표의 프레임 상관 (유성·양쪽 유효 프레임)",
+ "source": "이전 세대(v7) 말하기 합성음 8클립",
+ "clips": [
+  {
+   "file": "00_anime_0.wav",
+   "frames": 261,
+   "voiced": 203
+  },
+  {
+   "file": "00_anime_1.wav",
+   "frames": 244,
+   "voiced": 195
+  },
+  {
+   "file": "00_anime_2.wav",
+   "frames": 253,
+   "voiced": 207
+  },
+  {
+   "file": "00_anime_3.wav",
+   "frames": 245,
+   "voiced": 201
+  },
+  {
+   "file": "00_anime_4.wav",
+   "frames": 222,
+   "voiced": 198
+  },
+  {
+   "file": "00_talk_0.wav",
+   "frames": 271,
+   "voiced": 196
+  },
+  {
+   "file": "01_anime_0.wav",
+   "frames": 362,
+   "voiced": 242
+  },
+  {
+   "file": "01_anime_1.wav",
+   "frames": 338,
+   "voiced": 237
+  }
+ ],
+ "voiced_frames": 1679,
+ "f0_median_hz": 288.6,
+ "channels": {
+  "vtl": {
+   "n": 1107,
+   "r": 0.876,
+   "bias_mel_minus_stft": 0.063,
+   "mae": 0.524
+  },
+  "F1": {
+   "n": 1107,
+   "r": 0.954,
+   "bias_mel_minus_stft": -3.198,
+   "mae": 26.155
+  },
+  "F2": {
+   "n": 1107,
+   "r": 0.923,
+   "bias_mel_minus_stft": -9.351,
+   "mae": 67.097
+  },
+  "F3": {
+   "n": 1107,
+   "r": 0.871,
+   "bias_mel_minus_stft": 5.097,
+   "mae": 122.185
+  },
+  "h1h2": {
+   "n": 926,
+   "r": 0.949,
+   "bias_mel_minus_stft": 1.289,
+   "mae": 1.831
+  },
+  "tilt": {
+   "n": 1679,
+   "r": 0.987,
+   "bias_mel_minus_stft": -0.548,
+   "mae": 0.664
+  },
+  "aper": {
+   "n": 1679,
+   "r": 0.965,
+   "bias_mel_minus_stft": 4.046,
+   "mae": 4.793
+  },
+  "nasal": {
+   "n": 1679,
+   "r": 0.985,
+   "bias_mel_minus_stft": -1.992,
+   "mae": 2.026
+  }
+ }
+}
