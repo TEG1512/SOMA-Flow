@@ -77,6 +77,43 @@ def encode_long(y16, dev):
     return np.concatenate(res)
 
 
+def encode_long_rate(y16, dev, r=1.0):
+    """긴 보컬을 r 배 빠르기 섭동 후 encode_long 으로 뽑고 원래 50Hz 프레임 수로 보간 → (T50, 1280) float16."""
+    y16 = np.asarray(y16, np.float32)
+    t50 = max(1, int(round(len(y16) / 320.0)))
+    yp = perturb(y16, r) if abs(r - 1.0) > 1e-3 else y16
+    x = encode_long(yp, dev)
+    if len(x) != t50:
+        xt = torch.from_numpy(x.astype(np.float32)).T[None]
+        x = F.interpolate(xt, size=t50, mode="linear", align_corners=False)[0].T.half().numpy()
+    return x
+
+
+def blur_content_long(y16, dev, n=1, center=1.0, rates=(0.88, 0.94, 1.0, 1.06, 1.13, 0.91, 1.10), pca_path=PCA_PATH):
+    """트랙 전체에서 1회 Whisper 발음 특징(PCA 256차원, 50Hz)을 추출.
+    n > 1 이면 공명 섭동 버전 n 개를 평균해 원곡 가수 공명 결을 흐린다."""
+    if n <= 1:
+        raw = encode_long_rate(y16, dev, center)
+    else:
+        rs = [r * center for r in rates[:n]]
+        feats = [encode_long_rate(y16, dev, r) for r in rs]
+        T = min(len(f) for f in feats)
+        raw = np.mean([f[:T].astype(np.float32) for f in feats], 0).astype(np.float16)
+    return project(raw, pca_path)
+
+
+def slice_cont_mel(cont_pca, s0, nf, sr=44100, hop_mel=512, rate=RATE):
+    """전체 트랙 50Hz PCA 특징 (T50, 256) 에서 샘플 위치 s0 · 멜 프레임 nf 개 구간을 정확히 선형 보간해 (nf, 256) float32 로 꺼냄."""
+    x = torch.as_tensor(cont_pca, dtype=torch.float32)
+    T = x.shape[0]
+    t = s0 / float(sr) + (np.arange(nf, dtype=np.float64) + 0.5) * hop_mel / float(sr)
+    u = np.clip(t * rate - 0.5, 0.0, max(0.0, T - 1.0001))
+    i0 = np.floor(u).astype(np.int64)
+    i1 = np.minimum(i0 + 1, T - 1)
+    w = torch.from_numpy((u - i0).astype(np.float32))[:, None]
+    return x[i0] * (1.0 - w) + x[i1] * w
+
+
 def fit_pca(samples, path=PCA_PATH):
     X = torch.from_numpy(np.concatenate(samples).astype(np.float32))
     mu = X.mean(0)

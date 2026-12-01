@@ -9,7 +9,7 @@ RVC 와 다른 점
   f0c   (T,2)    [정규화 로그 f0(무성은 보간), 유성 ±1]
   loud  (T,1)    프레임 크기(dB, 문장 최대 기준) / 20
   body  (B,258)  몸 벡터(정규화)"""
-import os
+import math
 import os
 from soma_flow.paths import SING_CKPT_DIR
 
@@ -113,24 +113,43 @@ class SingVC(nn.Module):
         return (e * m).sum() / (m.sum() * NMEL)
 
     @torch.no_grad()
-    def sample(self, cont, f0c, loud, body, pad, steps=16, temp=0.667, cfg=1.0):
-        """cfg: 몸 CFG 배율(1 = 끔). 빈 몸을 학습한 모델에서만 쓴다."""
+    def sample(self, cont, f0c, loud, body, pad, steps=16, temp=0.667, cfg=1.0, solver="euler", sway=0.0):
+        """cfg: 몸 CFG 배율(1 = 끔). solver: euler | midpoint | heun. sway: 시간 그리드 초반 집중(-1.0~0.0, 0=균등)."""
         g = self.cond(body)
         use = self.null is not None and cfg != 1.0
         if use:
             gn = self.body(self.null[None].expand_as(body))
         x = torch.randn(*cont.shape[:2], NMEL, device=cont.device) * temp
-        ts = torch.linspace(0, 1, steps + 1, device=cont.device)
+        u = torch.linspace(0, 1, steps + 1, device=cont.device)
+        if sway != 0.0:
+            ts = (u + sway * (torch.cos(math.pi * 0.5 * u) - 1.0 + u)).clamp(0.0, 1.0)
+            ts[0], ts[-1] = 0.0, 1.0
+        else:
+            ts = u
         B = cont.shape[0]
-        for i in range(steps):
-            t = ts[i].expand(B)
+
+        def vel(xin, t_scalar):
+            t = t_scalar.expand(B)
             if use:
-                v2 = self(torch.cat([x, x]), torch.cat([t, t]), torch.cat([cont, cont]), torch.cat([f0c, f0c]),
+                v2 = self(torch.cat([xin, xin]), torch.cat([t, t]), torch.cat([cont, cont]), torch.cat([f0c, f0c]),
                           torch.cat([loud, loud]), torch.cat([g, gn]), torch.cat([pad, pad]))
-                v = v2[B:] + cfg * (v2[:B] - v2[B:])
+                return v2[B:] + cfg * (v2[:B] - v2[B:])
+            return self(xin, t, cont, f0c, loud, g, pad)
+
+        for i in range(steps):
+            t0, t1 = ts[i], ts[i + 1]
+            dt = t1 - t0
+            v1 = vel(x, t0)
+            if solver == "midpoint":
+                xm = (x + 0.5 * dt * v1).masked_fill(pad[..., None], 0)
+                v2 = vel(xm, t0 + 0.5 * dt)
+                x = x + dt * v2
+            elif solver == "heun" and i < steps - 1:
+                xe = (x + dt * v1).masked_fill(pad[..., None], 0)
+                v2 = vel(xe, t1)
+                x = x + 0.5 * dt * (v1 + v2)
             else:
-                v = self(x, t, cont, f0c, loud, g, pad)
-            x = x + (ts[i + 1] - ts[i]) * v
+                x = x + dt * v1
         return x.masked_fill(pad[..., None], 0)
 
 

@@ -177,8 +177,8 @@ def _work(o):
         JOB['viz'] = vz
         cmd = [PY, '-u', '-m', 'soma_flow.synthesis.cover', song, '--ckpt', ck, '--dev', dev, '--key', str(key), '--fit', fit,
                '--sep', o.get('sep') or 'hq', '--backing', o.get('backing') or 'soma', '--cute', str(vp[0]), '--body-mix', vp[1], '--out', out,
-               '--takes', str(int(o.get('takes', 4))), '--humanize', str(float(o.get('humanize', 1))),
-               '--pitchfix', str(float(o.get('pitchfix', 1))), '--automix', str(float(o.get('automix', 1))),
+               '--takes', str(int(o.get('takes', 4))), '--humanize', str(float(o.get('humanize', 0))),
+               '--pitchfix', str(float(o.get('pitchfix', 0))), '--automix', str(float(o.get('automix', 1))),
                '--human-feel', str(float(o.get('human_feel', 1))), '--video', '1' if o.get('video') else '0',
                '--title', JOB.get('title', ''), '--image', JOB.get('image', '')]
         if bjson:

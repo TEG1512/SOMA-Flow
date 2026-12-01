@@ -191,7 +191,7 @@ BODY_CFG = 1.0                                  # 커버가 정함(soma_flow.syn
 
 
 @torch.no_grad()
-def convert(model, it, mnorm, bnorm, soma_body, key=0., dev="cuda:0", steps=32, temp=0.3, art=None):
+def convert(model, it, mnorm, bnorm, soma_body, key=0., dev="cuda:0", steps=32, temp=0.3, art=None, solver="euler", sway=0.0):
     """한 구절을 소마 몸으로: 음높이는 key 반음 이동"""
     f0c = it["f0c"].clone()
     f0c[:, 0] = f0c[:, 0] + key * np.log(2) / 12 / LF0_SD
@@ -200,7 +200,7 @@ def convert(model, it, mnorm, bnorm, soma_body, key=0., dev="cuda:0", steps=32, 
     if getattr(model, "art", None) is not None:      # art: 기관 상수 5개(z) — 없으면 '입력 없음'
         model._art = None if art is None else torch.cat([torch.as_tensor(art, dtype=torch.float32), torch.ones(1)]).to(dev)[None]
     try:
-        y = model.sample(c, f, l, b, pad, steps=steps, temp=temp, cfg=BODY_CFG)   # 온도 0.3·32단계: 가사 환청이 크게 줄었다(sing_fix_test)
+        y = model.sample(c, f, l, b, pad, steps=steps, temp=temp, cfg=BODY_CFG, solver=solver, sway=sway)
     finally:
         if getattr(model, "art", None) is not None:
             model._art = None

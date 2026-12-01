@@ -35,7 +35,7 @@ SR = 44100
 CK = SING_CKPT_DIR
 PROFILE = os.path.join(CK, "soma_sing_profile.json")
 BREATHS = os.path.join(CK, "soma_breaths")
-TAKES = [("rmvpe", 0.30, 1), ("harvest", 0.30, 1), ("rmvpe", 0.45, 2), ("rmvpe", 0.30, 3)]
+TAKES = [("rmvpe", 0.30, 1), ("rmvpe", 0.30, 2), ("rmvpe", 0.35, 3), ("rmvpe", 0.25, 4)]
 
 
 def engine(log=print):
@@ -113,7 +113,7 @@ def rd(p):
 
 
 class Converter:
-    """소마 SingVC 로 트랙 전체를 끊김 없이 변환: 12초 창, 1.5초 겹침, 겹친 곳은 교차 페이드(구절로 자르지 않음)."""
+    """소마 SingVC 로 트랙 전체를 끊김 없이 변환: 기본 6초 창·1.5초 겹침, 멜 공간 이어붙이기 + 문맥 패딩 청크 보코딩."""
 
     def __init__(self, a, dev, rb):
         import soma_flow.training.singing_data as T
@@ -136,55 +136,222 @@ class Converter:
         _V.attach(self.model)
         self.body = {"x": np.asarray(rb, np.float32).tolist()}
         import soma_flow.models.vocoder as V
+        voc_mode = getattr(a, "vocoder", "auto") or "auto"
+        os.environ["LUNA_VOCODER_FT"] = "0" if voc_mode == "raw" else "1"
         os.environ["LUNA_GEN"] = voc_gen; V._m.clear()
+        if voc_mode == "raw":
+            print("   보코더: NVIDIA 원본 BigVGAN-v2 (LUNA_VOCODER_FT=0)", flush=True)
         self.V = V
 
-    def track(self, trk, key, method, temp, seed, tmpdir, win=12.0, ov=1.5, floor=.005):
+    def _vocode_chunked(self, mel_full, chunk_f=1200, pad_f=48, xf_s=704):
+        """멜(128, NF) 전체를 앞뒤 0.55초 문맥 패딩 + 16ms 교차 페이드로 청크 보코딩 → 1.5초 이중 파형 페이징 제거."""
+        NF = mel_full.shape[1]
+        HOP = 512
+        N = NF * HOP
+        out = np.zeros(N, np.float32)
+        wsum = np.zeros(N, np.float32)
+        for a in range(0, NF, chunk_f):
+            b = min(NF, a + chunk_f)
+            ap = max(0, a - pad_f)
+            bp = min(NF, b + pad_f + 2)
+            sub = torch.from_numpy(mel_full[:, ap:bp])
+            w = self.V.vocode(sub, self.dev).astype(np.float32)
+            l_off = (a - ap) * HOP
+            need = min(N - a * HOP, (b - a) * HOP + (xf_s if b < NF else 0))
+            seg = w[l_off:l_off + need]
+            L = len(seg)
+            if L == 0:
+                continue
+            fade = np.ones(L, np.float32)
+            if a > 0:
+                k = min(xf_s, L)
+                fade[:k] = 0.5 * (1.0 - np.cos(np.pi * np.linspace(0, 1, k, dtype=np.float32)))
+            if b < NF:
+                k = min(xf_s, L)
+                fade[-k:] = np.minimum(fade[-k:], 0.5 * (1.0 - np.cos(np.pi * np.linspace(1, 0, k, dtype=np.float32))))
+            s0 = a * HOP
+            out[s0:s0 + L] += seg * fade
+            wsum[s0:s0 + L] += fade
+        return out / np.maximum(wsum, 1e-4) * (wsum > 0)
+
+    def mel_to_wav(self, mel_full, has, trk):
+        """멜(128, NF) + 활성 마스크(NF,) → 문맥 패딩 청크 보코딩 + 비활성 마스킹 + 원 보컬 크기 흐름 맞춤."""
+        from soma_flow.synthesis.cover import follow_loudness
+        HOP = 512
+        n = len(trk)
+        if not np.asarray(has).any():
+            return np.zeros(n, np.float32)
+        w_full = self._vocode_chunked(mel_full)
+        out = np.zeros(n, np.float32)
+        L_tot = min(n, len(w_full))
+        act_s = np.repeat(np.asarray(has, dtype=np.float32), HOP)[:L_tot]
+        k_r = min(1024, L_tot)
+        if k_r > 8:
+            act_s = np.convolve(act_s, np.ones(k_r, np.float32) / k_r, "same")
+        w_m = w_full[:L_tot] * act_s
+        out[:L_tot] = follow_loudness(w_m, trk[:L_tot])
+        return out
+
+    def track(self, trk, key, method, temp, seed, tmpdir, win=None, ov=1.5, floor=.005, return_mel=False):
         import torchaudio
         from soma_flow.models import singing_content as C
-        from soma_flow.synthesis.cover import blur_content, follow_loudness
-        from soma_flow.synthesis.pitch_rmvpe import f0_mel
+        from soma_flow.models.flow_mel import LF0_MU, LF0_SD
+        from soma_flow.models.singing import cont_to_frames, loudness as mel_loudness
         from soma_flow.models.vocoder import mel as to_mel
+        from soma_flow.synthesis.cover import BLUR_RATES, blur_content, follow_loudness
+        from soma_flow.synthesis.pitch_rmvpe import f0_track_16k, slice_f0_mel, soften_high
+        from soma_flow.training.legacy_train_v2 import interp_lf0
         T, dev = self.T, self.dev
-        W, O = int(win * SR), int(ov * SR)
-        hop = W - O
+        if win is None:
+            win = float(getattr(self.a, "win", 6.0) or 6.0)
+        mel_stitch = int(getattr(self.a, "mel_stitch", 1))
+        full_cont = int(getattr(self.a, "full_cont", 1))
+        solver = getattr(self.a, "solver", "euler") or "euler"
+        sway = float(getattr(self.a, "sway", 0.0) or 0.0)
+        sharpen_amt = float(getattr(self.a, "sharpen", 0.0) or 0.0)
         n = len(trk)
-        out = np.zeros(n, np.float32); wsum = np.zeros(n, np.float32)
         os.makedirs(tmpdir, exist_ok=True)
-        starts = list(range(0, max(1, n - O), hop))
-        for j, s0 in enumerate(starts):
-            s1 = min(n, s0 + W)
+        # 트랙 전체에서 음높이 1회 추출 + 캐시(여러 테이크에서 재사용, 창 경계 단절 제거)
+        ck = (id(trk), len(trk), method)
+        if not hasattr(self, "_f0_cache"):
+            self._f0_cache = {}
+        if ck not in self._f0_cache:
+            self._f0_cache[ck] = f0_track_16k(trk, sr=SR, dev=str(dev), method=method)[0]
+        f_full = self._f0_cache[ck]
+        # 트랙 전체에서 Whisper 발음 특징 1회 추출 + 캐시(encode_long, 여러 테이크 재사용)
+        cont_full = None
+        if full_cont:
+            cck = (id(trk), len(trk), int(self.a.blur), float(self.a.cshift))
+            if not hasattr(self, "_cont_cache"):
+                self._cont_cache = {}
+            if cck not in self._cont_cache:
+                pk_t = max(float(np.abs(trk).max()), 1e-5)
+                yn = (trk.astype(np.float32) / pk_t * 0.9)
+                y16 = torchaudio.functional.resample(torch.from_numpy(yn), SR, 16000).numpy()
+                self._cont_cache[cck] = C.blur_content_long(y16, dev, n=self.a.blur, center=self.a.cshift, rates=BLUR_RATES)
+            cont_full = self._cont_cache[cck]
+
+        if not mel_stitch:
+            W, O = int(win * SR), int(ov * SR)
+            hop = max(1, W - O)
+            out = np.zeros(n, np.float32); wsum = np.zeros(n, np.float32)
+            starts = list(range(0, max(1, n - O), hop))
+            for j, s0 in enumerate(starts):
+                s1 = min(n, s0 + W)
+                seg = trk[s0:s1].astype(np.float32)
+                pk = float(np.abs(seg).max())
+                fade = np.ones(s1 - s0, np.float32)
+                if j > 0:
+                    k = min(O, s1 - s0); fade[:k] = np.linspace(0, 1, k)
+                if s1 < n:
+                    k = min(O, s1 - s0); fade[-k:] = np.minimum(fade[-k:], np.linspace(1, 0, k))
+                wsum[s0:s1] += fade
+                if pk < floor or s1 - s0 < 2048:
+                    continue
+                sn = seg / pk * .9
+                with torch.inference_mode():
+                    m = to_mel(torch.from_numpy(sn).to(dev)[None])[0].T.cpu().numpy()
+                f = slice_f0_mel(f_full, s0, len(m), sr=SR)
+                if (f > 1).mean() < .01:
+                    continue
+                hs = float(getattr(self.a, "hi_soft", 0) or 0)
+                if hs > 0:
+                    f, _ = soften_high(f, key, hs)
+                if cont_full is not None:
+                    c_fr = C.slice_cont_mel(cont_full, s0, len(m), sr=SR)
+                else:
+                    s16 = torchaudio.functional.resample(torch.from_numpy(sn), SR, 16000).numpy()
+                    c_pca = C.project(blur_content(C, s16, dev, self.a.blur, self.a.cshift), C.PCA_PATH)
+                    c_fr = cont_to_frames(c_pca.astype(np.float32), len(m))
+                lf, vu = interp_lf0(f)
+                f0c = torch.stack([torch.from_numpy((lf - LF0_MU) / LF0_SD).float(), torch.from_numpy(vu * 2 - 1).float()], -1)
+                it = dict(mel=torch.from_numpy(m), cont=c_fr, f0c=f0c, loud=mel_loudness(m),
+                          body=torch.as_tensor(self.rb, dtype=torch.float32), band=128)
+                torch.manual_seed(seed * 1000 + j)
+                from soma_flow.synthesis.viz import V as _V
+                _V.begin(j=j, nwin=len(starts), t0=round(s0 / SR, 2), t1=round(s1 / SR, 2), method=method, temp=temp)
+                mm = T.convert(self.model, it, self.mnorm, self.bnorm, self.rb, key, dev,
+                               steps=self.a.steps, temp=temp, art=self.art, solver=solver, sway=sway)
+                _V.end(mel_in=m, mel_out=mm, f0=f, key=key)
+                w = self.V.vocode(mm, dev).astype(np.float32)
+                L = min(len(w), s1 - s0)
+                w = follow_loudness(w[:L], seg[:L])
+                out[s0:s0 + L] += w * fade[:L]
+            return out / np.maximum(wsum, 1e-3) * (wsum > 0)
+
+        # 멜 공간 이어붙이기 + 문맥 패딩 청크 보코딩 (1.5초 이중 파형 페이징 제거)
+        HOP = 512
+        NF = max(1, n // HOP)
+        W_f = max(32, int(round(win * SR / HOP)))
+        O_f = min(W_f // 2, max(16, int(round(ov * SR / HOP))))
+        hop_f = max(1, W_f - O_f)
+        starts_f = list(range(0, max(1, NF - O_f), hop_f))
+        if starts_f[-1] + W_f < NF:
+            starts_f.append(max(0, NF - W_f))
+        pk_trk = max(float(np.abs(trk).max()), 1e-4)
+        SIL_LOG = float(np.log(1e-5))
+        mel_sum = np.zeros((128, NF), np.float32)
+        mel_w = np.zeros(NF, np.float32)
+        for j, f0_i in enumerate(starts_f):
+            f1_i = min(NF, f0_i + W_f)
+            nf = f1_i - f0_i
+            s0, s1 = f0_i * HOP, min(n, f1_i * HOP)
             seg = trk[s0:s1].astype(np.float32)
             pk = float(np.abs(seg).max())
-            fade = np.ones(s1 - s0, np.float32)
-            if j > 0:
-                k = min(O, s1 - s0); fade[:k] = np.linspace(0, 1, k)
-            if s1 < n:
-                k = min(O, s1 - s0); fade[-k:] = np.minimum(fade[-k:], np.linspace(1, 0, k))
-            wsum[s0:s1] += fade
             if pk < floor or s1 - s0 < 2048:
                 continue
             sn = seg / pk * .9
-            s16 = torchaudio.functional.resample(torch.from_numpy(sn), SR, 16000).numpy()
             with torch.inference_mode():
                 m = to_mel(torch.from_numpy(sn).to(dev)[None])[0].T.cpu().numpy()
-            f, _ = f0_mel(s16, len(m), dev=str(dev), method=method)
+            L = min(nf, len(m))
+            m = m[:L]
+            f = slice_f0_mel(f_full, s0, L, sr=SR)
             if (f > 1).mean() < .01:
                 continue
-            cont = blur_content(C, s16, dev, self.a.blur, self.a.cshift)
-            p = os.path.join(tmpdir, f"w{j:04d}.npz")
-            np.savez(p, mel=m.astype(np.float16), f0=f.astype(np.float16), cont=C.project(cont, C.PCA_PATH))
+            hs = float(getattr(self.a, "hi_soft", 0) or 0)
+            if hs > 0:
+                f, _ = soften_high(f, key, hs)
+            if cont_full is not None:
+                c_fr = C.slice_cont_mel(cont_full, s0, L, sr=SR)
+            else:
+                s16 = torchaudio.functional.resample(torch.from_numpy(sn), SR, 16000).numpy()
+                c_pca = C.project(blur_content(C, s16, dev, self.a.blur, self.a.cshift), C.PCA_PATH)
+                c_fr = cont_to_frames(c_pca.astype(np.float32), L)
+            lf, vu = interp_lf0(f)
+            f0c = torch.stack([torch.from_numpy((lf - LF0_MU) / LF0_SD).float(), torch.from_numpy(vu * 2 - 1).float()], -1)
+            it = dict(mel=torch.from_numpy(m), cont=c_fr, f0c=f0c, loud=mel_loudness(m),
+                      body=torch.as_tensor(self.rb, dtype=torch.float32), band=128)
             torch.manual_seed(seed * 1000 + j)
-            it = T.item(dict(path=p, spk="x", band=128), self.body, self.bnorm, crop=0)
             from soma_flow.synthesis.viz import V as _V
-            _V.begin(j=j, nwin=len(starts), t0=round(s0 / SR, 2), t1=round(s1 / SR, 2), method=method, temp=temp)
-            mm = T.convert(self.model, it, self.mnorm, self.bnorm, self.rb, key, dev, steps=self.a.steps, temp=temp, art=self.art)
-            _V.end(mel_in=m, mel_out=mm, f0=f, key=key, cont=cont)
-            w = self.V.vocode(mm, dev).astype(np.float32)
-            L = min(len(w), s1 - s0)
-            w = follow_loudness(w[:L], seg[:L])
-            out[s0:s0 + L] += w * fade[:L]
-        return out / np.maximum(wsum, 1e-3) * (wsum > 0)
+            _V.begin(j=j, nwin=len(starts_f), t0=round(s0 / SR, 2), t1=round(s1 / SR, 2), method=method, temp=temp)
+            mm = T.convert(self.model, it, self.mnorm, self.bnorm, self.rb, key, dev,
+                           steps=self.a.steps, temp=temp, art=self.art, solver=solver, sway=sway)
+            _V.end(mel_in=m, mel_out=mm, f0=f, key=key)
+            log_shift = float(np.log(max(pk, 1e-6) / pk_trk))
+            mm_np = np.maximum(mm.detach().float().cpu().numpy()[:, :L] + log_shift, SIL_LOG)
+            fw = np.ones(L, np.float32)
+            if j > 0:
+                k = min(O_f, L)
+                fw[:k] = 0.5 * (1.0 - np.cos(np.pi * np.linspace(0, 1, k, dtype=np.float32)))
+            if f1_i < NF:
+                k = min(O_f, L)
+                fw[-k:] = np.minimum(fw[-k:], 0.5 * (1.0 - np.cos(np.pi * np.linspace(1, 0, k, dtype=np.float32))))
+            mel_sum[:, f0_i:f0_i + L] += mm_np * fw[None, :]
+            mel_w[f0_i:f0_i + L] += fw
+        mel_full = np.full((128, NF), SIL_LOG, np.float32)
+        has = mel_w > 1e-4
+        if not has.any():
+            z = np.zeros(n, np.float32)
+            return (z, mel_full, has, f_full) if return_mel else z
+        mel_full[:, has] = mel_sum[:, has] / mel_w[has][None, :]
+        if sharpen_amt > 0:
+            from soma_flow.data.lab_sharp import sharpen as _sharpen
+            gain = [1.0 + sharpen_amt * (g - 1.0) for g in (1.0, 1.0, 1.12, 1.85)]
+            f_all = slice_f0_mel(f_full, 0, NF, sr=SR)
+            mt = _sharpen(torch.from_numpy(mel_full).to(dev), (f_all > 50) & has, gain)
+            mel_full = mt.float().cpu().numpy()
+        out = self.mel_to_wav(mel_full, has, trk)
+        return (out, mel_full, has, f_full) if return_mel else out
 
 
 def denoise(eng, path, strength):
@@ -287,18 +454,71 @@ def run(a):
             print(f"   목소리: 공명 x{a.cute:g}" + (f" · 섞은 가수 {a.body_mix}" if a.body_mix else ""), flush=True)
     cv = Converter(a, dev, rb)
     n = max(1, a.takes)
+    use_mel_bestof = (n > 1) and bool(getattr(a, "mel_stitch", 1)) and (getattr(a, "bestof", "mel") == "mel")
     takes = []
-    for k, (meth, temp, seed) in enumerate(TAKES[:n]):
+    mels_take, has_take, f0_takes = [], [], []
+    f_ref_10ms = None
+    base_temp = float(getattr(a, "temp", 0.30) or 0.30)
+    for k, (meth, t_def, seed) in enumerate(TAKES[:n]):
+        temp = base_temp if n == 1 else round(t_def * (base_temp / 0.30), 3)
         print(f"STEP 소마 변환 {k + 1}/{n} (음높이 {meth}, 온도 {temp}, 시드 {seed}, 키 {key:+.0f})", flush=True)
         from soma_flow.synthesis.viz import V as _V
         _V.ctx = dict(take=k + 1, ntake=n, track="lead")
         _V.emit(type="take", take=k + 1, ntake=n, method=meth, temp=temp, seed=seed, key=key, dur=round(len(vin_y) / SR, 1))
-        y = cv.track(vin_y, key, meth, temp, seed, os.path.join(out, "_tmp", f"t{k}"))
-        p = os.path.join(out, f"_take{k + 1}_{meth}.wav"); sf.write(p, y, SR); takes.append(p)
+        if use_mel_bestof:
+            from soma_flow.synthesis.pitch_rmvpe import f0_track_16k
+            y, mel_k, has_k, f_ref_10ms = cv.track(vin_y, key, meth, temp, seed, os.path.join(out, "_tmp", f"t{k}"), return_mel=True)
+            f0_k, _ = f0_track_16k(y, sr=SR, dev=str(dev), clean=False, method="rmvpe")
+            mels_take.append(mel_k); has_take.append(has_k); f0_takes.append(f0_k)
+            del y
+        else:
+            y = cv.track(vin_y, key, meth, temp, seed, os.path.join(out, "_tmp", f"t{k}"))
+            p = os.path.join(out, f"_take{k + 1}_{meth}.wav"); sf.write(p, y, SR); takes.append(p)
     ow = os.path.join(out, "soma_vocal.wav")
-    if n > 1 or eng.cfg.get("gate_db") not in (None, "", "off"):
+    if use_mel_bestof:
+        print("STEP 멜 공간 최선 테이크 결합 (Viterbi 히스테리시스 + 경계 스냅) + 단일 보코딩", flush=True)
+        from soma_flow.synthesis.mel_bestof import select_best_mel
+        mel_best, has_best, binfo = select_best_mel(mels_take, has_take, f0_takes, f_ref_10ms, vin_y, key_st=key, sr=SR)
+        del mels_take, has_take, f0_takes
+        y_best = cv.mel_to_wav(mel_best, has_best, vin_y)
+        p_best = os.path.join(out, "_take_melbest.wav"); sf.write(p_best, y_best, SR)
+        from soma_flow.synthesis.viz import V as _V
+        _V.emit(type="best", choice=binfo.get("choice"), bad=binfo.get("bad", 0))
+        print(f"   멜 선택 비율 {binfo['choice']} · 전환 {binfo['switches']}회/{binfo['n_windows']}창 · 어긋난 구간 {binfo['bad']}개 · "
+              f"구제(스파이크 {binfo['rescued_spikes']} · 끊김 {binfo['rescued_drops']}) · 비용 {binfo['take_mean_cost']} → {binfo['chosen_mean_cost']}", flush=True)
+        if eng.cfg.get("gate_db") not in (None, "", "off"):
+            _env_keys = ("BESTOF_SHIFT_ST", "BESTOF_REL_GATE", "BESTOF_F0", "BESTOF_DEV")
+            _old_env = {k_: os.environ.get(k_) for k_ in _env_keys}
+            os.environ["BESTOF_SHIFT_ST"] = str(key)
+            os.environ["BESTOF_REL_GATE"] = "1"
+            os.environ["BESTOF_F0"] = "rmvpe"
+            os.environ["BESTOF_DEV"] = str(dev)
+            try:
+                eng.best_of(vin, [p_best], ow)
+            finally:
+                for k_, v_ in _old_env.items():
+                    if v_ is None:
+                        os.environ.pop(k_, None)
+                    else:
+                        os.environ[k_] = v_
+        else:
+            shutil.copy(p_best, ow)
+    elif n > 1 or eng.cfg.get("gate_db") not in (None, "", "off"):
         print("STEP 구간별 최선 테이크 선택 + 노이즈 게이트", flush=True)
-        r = eng.best_of(vin, takes, ow)
+        _env_keys = ("BESTOF_SHIFT_ST", "BESTOF_REL_GATE", "BESTOF_F0", "BESTOF_DEV")
+        _old_env = {k_: os.environ.get(k_) for k_ in _env_keys}
+        os.environ["BESTOF_SHIFT_ST"] = str(key)
+        os.environ["BESTOF_REL_GATE"] = "1"
+        os.environ["BESTOF_F0"] = "rmvpe"
+        os.environ["BESTOF_DEV"] = str(dev)
+        try:
+            r = eng.best_of(vin, takes, ow)
+        finally:
+            for k_, v_ in _old_env.items():
+                if v_ is None:
+                    os.environ.pop(k_, None)
+                else:
+                    os.environ[k_] = v_
         from soma_flow.synthesis.viz import V as _V
         _V.emit(type="best", choice=r.get("choice"), bad=r.get("bad", 0))
         print(f"   선택 비율 {r.get('choice')} · 모든 테이크가 어긋난 0.5초 구간 {r.get('bad', 0)}개 · 가래 교체 {r.get('gurgle_swapped')}", flush=True)
@@ -341,12 +561,22 @@ def run(a):
     mp3 = os.path.join(out, "soma_cover.mp3")
     done = False
     if a.automix > 0:
+        _am_keys = ("AUTOMIX_SAT", "AUTOMIX_EQ_W")
+        _am_old = {k_: os.environ.get(k_) for k_ in _am_keys}
+        os.environ["AUTOMIX_SAT"] = str(getattr(a, "sat", 0.25))
+        os.environ["AUTOMIX_EQ_W"] = str(getattr(a, "eq_strength", 0.6))
         try:
             eng.automix(ow, st_p["lead"] if os.path.exists(st_p["lead"]) else st_p["vocals"], st_p["dry"], im, mp3, a.automix,
                         a.human_feel, breath_dir(eng, COVERS_DIR) if a.human_feel > 0 else "")
             done = True
         except Exception as ex:
             print(f"   ⚠ 자동 믹싱 실패, 기본 믹스로 진행: {str(ex)[:300]}", flush=True)
+        finally:
+            for k_, v_ in _am_old.items():
+                if v_ is None:
+                    os.environ.pop(k_, None)
+                else:
+                    os.environ[k_] = v_
     if not done:
         eng.mix(ow, im, mp3, gain, 0)
     eng._ff(["-i", mp3, "-ar", "44100", os.path.join(out, "soma_cover.wav")])
@@ -368,8 +598,13 @@ def run(a):
         except Exception as ex:
             print(f"   썸네일 실패: {ex}", flush=True)
     json.dump(dict(settings={k: v for k, v in st.items()}, key=key, inst_shift=inst_shift, song=brief, takes=n,
+                   bestof=getattr(a, "bestof", "mel"),
                    humanize=a.humanize, pitchfix=a.pitchfix, automix=a.automix, human_feel=a.human_feel, backing=a.backing,
-                   cute=a.cute, body_mix=a.body_mix, ckpt=a.ckpt),
+                   cute=a.cute, body_mix=a.body_mix, ckpt=a.ckpt,
+                   win=getattr(a, "win", 6.0), mel_stitch=getattr(a, "mel_stitch", 1), full_cont=getattr(a, "full_cont", 1),
+                   solver=getattr(a, "solver", "euler"), sway=getattr(a, "sway", 0.0), sharpen=getattr(a, "sharpen", 0.0),
+                   temp=getattr(a, "temp", 0.3), steps=getattr(a, "steps", 32), blur=getattr(a, "blur", 1),
+                   sat=getattr(a, "sat", 0.25), eq_strength=getattr(a, "eq_strength", 0.6)),
               open(os.path.join(out, "settings.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for f in glob.glob(os.path.join(out, "_take*.wav")) + glob.glob(os.path.join(out, "_inst_*.wav")) + glob.glob(os.path.join(out, "_lead_in*.wav")):
         try:
