@@ -1,0 +1,23 @@
+# 가중치·데이터는 공개하지 않음
+/checkpoints/
+/data/
+/runs/
+/external/
+/third_party/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+*.wav
+*.flac
+*.mp3
+*.jsonl
+# 개인 환경
+*.bak*
+*.log
+__pycache__/
+*.pyc
+.env
+*token*
