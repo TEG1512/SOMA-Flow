@@ -1,12 +1,12 @@
-"""SOMA Flow v7 — 나뉘어 있는 모델을 safetensors 파일 하나로 묶는다(추론용, 최적화 상태 제외).
+"""SOMA Flow V8 — 나뉘어 있는 모델을 safetensors 파일 하나로 묶는다(추론용, 최적화 상태 제외).
 
-  speaker.*  말하는 법 모델 Speaker7 (base_v7.pt 의 M, 운율 flow·몸·상태·음질 입구 포함)
-  flow.*     통합 flow 쌍(PitchFlow + MelFlow, 말·노래 공유 본체) — flow2_joint_v7.pt (없으면 flow2_latest_v7.pt)
-  sing.*     노래 전용 입구(cproj·cmix·loud·body·블록 몸 변조·빈 몸 …) — 같은 flow 파일의 S
-  vocoder.*  BigVGAN (flow 와 함께 이어 학습한 것) — bigvgan_ft_v7.pt
+  speaker.*  말하는 법 모델 Speaker8 (base_v8.pt 의 M, 운율 flow·몸·발성기관·음표 입구 포함)
+  flow.*     통합 flow 쌍(PitchFlow + MelFlow, 말·노래 공유 본체) — flow2_joint_v8.pt (없으면 flow2_latest_v8.pt)
+  sing.*     노래 전용 입구(cproj·cmix·loud·body·gemb·발성기관 입구) — 같은 flow 파일의 S
+  vocoder.*  BigVGAN (flow 와 함께 이어 학습한 것) — bigvgan_ft_v8.pt
   norm.*     멜·몸 정규화, 조절값 평균·표준편차
-  메타데이터: 각 부분의 설정(json), 단계 수, 출처 파일 이름, 조절값 이름 등 (문자열)
-사용: python tools/pack_v7.py [--out tts2/ckpt/soma_flow_v7.safetensors] [--allow-latest] [--check]
+  메타데이터: 각 부분의 설정(json), 단계 수, 출처 파일 이름, 발성기관 통계·물리 보정·기준 앵커 등
+사용: python -m soma_flow.export.pack_safetensors [--out checkpoints/soma_flow_v8.safetensors] [--allow-latest] [--check]
 불러오기: soma_flow.export.pack_safetensors.load_packed(path) → dict(speaker=…, flow=…, sing=…, vocoder=…, norm=…, meta=…)"""
 import argparse
 import os
@@ -21,7 +21,7 @@ import os
 
 VL = REPO_ROOT
 CK = CKPT_DIR
-OUT = os.path.join(CK, "soma_flow_v7.safetensors")
+OUT = os.path.join(CK, "soma_flow_v8.safetensors")
 
 
 def _ld(p):
@@ -34,7 +34,7 @@ def _flat(prefix, sd, out):
             out[f"{prefix}.{k}"] = v.detach().cpu().contiguous().clone()
 
 
-def pack(out=OUT, allow_latest=False, vocoder=None, gen="v7"):
+def pack(out=OUT, allow_latest=False, vocoder=None, gen="v8"):
     base_p = os.path.join(CK, f"base_{gen}.pt")
     fj, fl = os.path.join(CK, f"flow2_joint_{gen}.pt"), os.path.join(CK, f"flow2_latest_{gen}.pt")
     flow_p = fj if os.path.exists(fj) else (fl if allow_latest else None)
@@ -108,12 +108,12 @@ def check(path, src):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=OUT)
-    ap.add_argument("--allow-latest", action="store_true", help="이어 학습 전 flow(flow2_latest_v7)로도 묶기(시험용)")
+    ap.add_argument("--allow-latest", action="store_true", help="이어 학습 전 flow(flow2_latest_v8)로도 묶기(시험용)")
     ap.add_argument("--vocoder", default=None)
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--gen", default="v7")
+    ap.add_argument("--gen", default="v8")
     a = ap.parse_args()
-    out = a.out if a.out != OUT or a.gen == "v7" else os.path.join(CK, f"soma_flow_{a.gen}.safetensors")
+    out = a.out if a.out != OUT or a.gen == "v8" else os.path.join(CK, f"soma_flow_{a.gen}.safetensors")
     p, src = pack(out, a.allow_latest, a.vocoder, a.gen)
     if a.check and not check(p, src):
         sys.exit(1)

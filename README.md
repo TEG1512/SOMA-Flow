@@ -4,8 +4,23 @@
 몸 벡터(258차원 음향 통계)로 화자의 바탕 음색을 정하고, **발성기관 상수 5개**(성도 길이 · H1−H2 · 음원 기울기 · 숨 섞임 · 비강)로 그 목소리를 조절합니다.
 말하기, 악보 노래 합성(SVS), 노래 음색 변환(커버)을 하나의 flow 본체로 처리합니다.
 
-> **공개 범위**: 코드 · 방법 · 집계된 실험 결과만 공개합니다. **학습 데이터와 학습된 가중치는 공개하지 않습니다.**
+> **공개 범위**: 코드 · 방법 · 집계된 실험 결과 · 예시 오디오를 공개합니다. **학습 데이터와 학습된 가중치는 공개하지 않습니다.**
 > 코드에 나오는 `soma` / `소마`는 연구에서 쓴 기준 음성(한 점의 몸 벡터·발성기관 프리셋)을 가리키는 이름입니다.
+
+## 예시 오디오 (Samples)
+
+SOMA Flow V8로 생성한 노래 커버와 말하기·발성기관 제어 샘플입니다. 전체 목록과 문장 원문은 [samples/README.md](samples/README.md)에 정리되어 있습니다.
+
+### 노래 커버 — 칵테일 사랑 (Cocktail Love)
+- **반주 포함 커버**: [samples/singing/cocktail_love_cover.mp3](samples/singing/cocktail_love_cover.mp3)
+- **보컬 단독**: [samples/singing/cocktail_love_vocal.mp3](samples/singing/cocktail_love_vocal.mp3)
+
+### 말하기 합성
+- 일상 대화: [01_daily_weather.wav](samples/speech/01_daily_weather.wav) · [02_daily_movie.wav](samples/speech/02_daily_movie.wav) · [03_daily_cat.wav](samples/speech/03_daily_cat.wav) · [04_daily_comfort.wav](samples/speech/04_daily_comfort.wav)
+- 어려운 발음 · 잰말놀이: [05_tongue_twister_1.wav](samples/speech/05_tongue_twister_1.wav) · [06_tongue_twister_2.wav](samples/speech/06_tongue_twister_2.wav) · [07_complex_cooking.wav](samples/speech/07_complex_cooking.wav)
+
+### 발성기관 상수 개입 ("안녕하세요, 오늘도 같이 놀아요.")
+- [기준점 (δ=0)](samples/articulatory/00_baseline.wav) · [성도 길이 −2σ](samples/articulatory/01_vtl_short_m2.wav) · [성도 길이 +2σ](samples/articulatory/02_vtl_long_p2.wav) · [음원 기울기 +2σ](samples/articulatory/03_tilt_bright_p2.wav) · [숨 섞임 +2σ](samples/articulatory/04_aper_breathy_p2.wav) · [비강 +2σ](samples/articulatory/05_nasal_p2.wav)
 
 ## 구조
 
@@ -29,11 +44,12 @@
 | `soma_flow/text/` | 한국어·다국어 텍스트 → IPA·조음 특징 |
 | `soma_flow/physics/` | Kelly-Lochbaum 성도 + 비강 + 성문 공기역학 물리 엔진 |
 | `soma_flow/data/` | 오디오·몸 벡터 핵심 규격(`audio_spec`), 보컬 분리·구절 분할 유틸(`audio_utils`), 배음 선명화·비언어 처리 (코퍼스별 수집·전처리 스크립트 제외) |
-| `soma_flow/training/` | S1 Speaker · S2 flow · S3 flow+보코더 학습 (`legacy_*`는 의존용 이전 세대 코드) |
+| `soma_flow/training/` | S1 Speaker · S2 flow · S3 flow+보코더 학습 및 공통 학습 유틸 |
 | `soma_flow/synthesis/` | 추론, 악보 합성, 노래 커버 |
-| `soma_flow/evaluation/` | UTMOS·CER 판정, 인과 개입 시험, 벤치마크, 커버 판정 |
-| `soma_flow/pipeline/` | S0~S8 학습·평가 체인 |
+| `soma_flow/evaluation/` | UTMOS·CER 판정, 인과 개입 시험, 벤치마크, 커버 평가 |
+| `soma_flow/pipeline/` | S0b~S7 학습·평가 체인 |
 | `soma_flow/export/` | safetensors 묶기 |
+| `samples/` | SOMA Flow V8 노래 커버·말하기·발성기관 제어 예시 오디오 |
 | `docs/` | 구조, 데이터 카드, 결과, 알려진 한계 |
 
 ## 실행 위치 설정
@@ -51,27 +67,28 @@
 pip install -r requirements.txt
 python -m soma_flow.articulatory.features extract --workers 8   # 발성기관 지표 추출
 python -m soma_flow.articulatory.features stats
-python -m soma_flow.pipeline.run_v8                              # S1 → S8
+python -m soma_flow.pipeline.run_v8                              # S0b → S7
 python -m soma_flow.evaluation.causal_intervention --gen v8      # 인과 개입 시험
 ```
 
-## 주요 결과 (요약)
+## 주요 결과 (SOMA Flow V8)
 
 | 항목 | 결과 |
 |---|---|
-| 발성기관 지표 추출 정확도 (원본 STFT 대비 r) | 0.77 ~ 0.97 |
-| 말하기 벤치마크 (v6b → v7 → V8) | CER 12.7% → 8.7% → **4.3%**, UTMOS 2.73 → 3.08 → **3.21** |
-| 노래 커버 (원곡 음색 뒤집힘 구간) | v6b 7/122, v7 39/122, **V8 8/122** |
+| 발성기관 지표 추출 정확도 (원본 STFT 대비 r) | **0.77 ~ 0.97** |
+| 말하기 벤치마크 (44.1 kHz) | CER **4.3%**, UTMOS **3.21**, 짧은 문장 실패 **0건** |
+| 노래 커버 (2초 구간 122개 기준) | 원곡 음색 뒤집힘 **8 / 122**, 음정 오차 **11.1센트**, UTMOS **1.95** |
+| 생성 속도 (RTF, RTX 5070 Ti) | **0.10 ~ 0.13** (실시간 대비 약 8~10배 빠름) |
 | 인과 개입 (5채널) | 방향·단조성은 대부분 맞음, **제어력은 기준(0.3) 미달** (0.06~0.21) |
 
-전체 표와 측정 조건: [docs/results.md](docs/results.md)
+전체 표와 타 로컬 모델 비교·측정 조건: [docs/results.md](docs/results.md)
 한계와 다음 과제: [docs/limitations.md](docs/limitations.md)
 
 ## 한계 (요약)
 
 - 발성기관 값은 실제 기관 관측이 아니라 **소리에서 계산한 원천-필터 음향 지표**입니다. 이 시스템은 발성 구조를 시뮬레이션하지 않고, **구조를 조절 좌표로 사용**합니다.
 - 발성기관 입력의 반응 폭은 아직 작습니다.
-- 학습은 실제 화자 데이터로 이루어졌습니다. 기준 캐릭터는 화자 인식 기준으로 학습 화자 한 명과 구별되지 않는 결과가 나왔습니다(docs/results.md). **비복제를 보장하지 않습니다.**
+- 학습은 실제 화자 데이터로 이루어졌습니다. 기준 음성은 화자 인식 기준으로 학습 화자 한 명과 구별되지 않는 결과가 나왔습니다([docs/results.md](docs/results.md)). **비복제를 보장하지 않습니다.**
 
 ## 라이선스
 

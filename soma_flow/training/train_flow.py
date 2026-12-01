@@ -194,15 +194,12 @@ def main():
             src_s = torch.load(src, map_location=dev)
             fresh = load_matching(P, src_s["P"])
             if SING:
-                if "S" in src_s:                                  # v6b 통합 flow 의 노래 입구·보조 머리
+                if "S" in src_s:
                     miss, bok = U.load_sing_matching(S, src_s["S"], M); HEAD.load_state_dict(src_s["H"])
-                    print(f"노래 입구 ← 이전 세대 통합 flow · 새로 배우는 노래 층 {miss} · 몸 MLP {bok}", flush=True)
+                    print(f"노래 입구 ← 기존 통합 flow · 새로 배우는 노래 층 {miss} · 몸 MLP {bok}", flush=True)
                 else:
-                    print("[경고] 이전 세대 flow 에 노래 입구가 없습니다(통합 전 세대) → 노래 입구는 새로 배움", flush=True)
-            if SING and os.environ.get("LUNA_FLOW_BODY_FROM") == "v6b":        # V8: 베끼는 버릇이 없던 v6b 본체로 되돌림
-                from soma_flow.training.init_flow_body import apply as _rb
-                _rb(P, S, torch.load(P_("flow2_latest.pt", "v6b"), map_location=dev))
-            print(f"이전 세대 flow({os.path.basename(src)})에서 시작 · 새로 배우는 층 {len(fresh)}개: "
+                    print("[경고] 기존 flow 에 노래 입구가 없습니다 → 노래 입구는 새로 배움", flush=True)
+            print(f"기존 flow({os.path.basename(src)})에서 시작 · 새로 배우는 층 {len(fresh)}개: "
                   f"{sorted({k.rsplit('.', 1)[0] for k in fresh})}", flush=True)
         else:
             print("이전 세대 flow 없음 → 처음부터", flush=True)

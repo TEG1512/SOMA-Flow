@@ -2,7 +2,7 @@
   말하기: CER(Whisper) · UTMOS · 소마 음색 닮음(ECAPA) · 말투(애니체↔대화체) 닮음 · 운율 분산(같은 문장 5회) · 짧은 문장 실패 · 속도
   노래: soma_flow.synthesis.cover(테이크 1, 빠른 설정)로 곡 몇 개 → 가사 CER · 구간 뒤집힘(cover_flip) · 커버끼리 닮음
   A/B: 세대 쌍 무작위 청취 묶음(bench/listen/…)
-사용: python tools/bench_soma.py [--gens v6 v6b v7] [--songs EKEts5IShas SzszEDwLL2c] [--dev cuda:1]
+사용: python -m soma_flow.evaluation.benchmark [--gens v8] [--songs ...] [--dev cuda:1]
 결과: voicelab/bench/<날짜>/result.json + report.md"""
 import argparse
 import os
@@ -144,8 +144,8 @@ def listen(gdirs, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gens", nargs="+", default=["v6", "v6b", "v7"])
-    ap.add_argument("--songs", nargs="*", default=["EKEts5IShas", "SzszEDwLL2c", "gq0C6-Qu1eQ"])
+    ap.add_argument("--gens", nargs="+", default=["v8"])
+    ap.add_argument("--songs", nargs="*", default=[])
     ap.add_argument("--dev", default="cuda:1")
     ap.add_argument("--worker", default=None)
     ap.add_argument("--out", default=None)
@@ -164,11 +164,8 @@ def main():
             gdirs[g] = d
     res = dict(speech=measure(gdirs, a.dev))
     listen(gdirs, out)
-    ck = {"v6c": "singvc_v6c_latest.pt"}
-    for g in a.gens:
-        if g in ("v6b", "v7", "v8"):
-            ck[g] = "gen:" + g
-    res["sing"] = songs(ck, a.songs, a.dev, out)
+    ck = {g: "gen:" + g for g in a.gens}
+    res["sing"] = songs(ck, a.songs, a.dev, out) if a.songs else {}
     json.dump(res, open(os.path.join(out, "result.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     with open(os.path.join(out, "report.md"), "w", encoding="utf-8") as f:
         f.write("# SOMA Flow 벤치마크\n\n## 말하기\n| 세대 | CER | MOS | 말투 간 닮음 | 길이 변동 | 음높이 변동(반음) | 짧은 문장 실패 | 실시간 배수 |\n|---|---|---|---|---|---|---|---|\n")

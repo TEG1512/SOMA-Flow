@@ -2,7 +2,7 @@
   P1) 전수 검사·통계: train8 이 띄운 `artic stats`(검사 포함)가 끝나길 기다린다.
       verify.json 이 없거나 통계가 검사보다 오래됐으면 직접 `artic verify` → `artic stats --no-verify`.
   P2) 물리 엔진 보정: `artic_phys calibrate` (새 통계 기준으로 phys_calib.json · soma_artic.json · phys_check.json 다시)
-  P3) 인과 개입 시험: 체인이 S7(판정)까지 끝나면 `soma_flow.evaluation.causal_intervention` (S7 전에 체인이 30분 넘게 꺼져 있고 S4 묶기가 끝났으면 그때도 실행)
+  P3) 인과 개입 시험: 체인이 S6(SVS 시험)까지 끝나면 `soma_flow.evaluation.causal_intervention` (S6 전에 체인이 30분 넘게 꺼져 있고 S4 묶기가 끝났으면 그때도 실행)
 진행 기록은 체인과 같은 chain_v8_train_state.json (P 단계 이름) → 꺼졌다 다시 켜도 끝난 단계는 건너뜀.
 사용: python -m soma_flow.pipeline.post_v8   (로그: soma_v8/post_v8_run.log · 결과 요약: soma_v8/post_v8_report.json)"""
 import json
@@ -19,10 +19,10 @@ from soma_flow.pipeline import chain_utils as C4
 from soma_flow.articulatory import features as AR
 
 C4.STATE = os.path.join(HERE, "chain_v8_train_state.json")
-C4.GEN, C4.FROM = "v8", "v7"
+C4.GEN, C4.FROM = "v8", ""
 REPORT = os.path.join(HERE, "post_v8_report.json")
 VERIFY = os.path.join(AR.OUT, "verify.json")
-P1, P2, P3 = "P1_발성기관_전수검사_v8", "P2_물리엔진보정_v8", "S8_인과개입_v8"
+P1, P2, P3 = "P1_발성기관_전수검사_v8", "P2_물리엔진보정_v8", "S7_인과개입_v8"
 
 
 def rep(k, v):
@@ -79,9 +79,9 @@ def p3():
         s = C4.jload(C4.STATE)
         if P3 in s:
             return
-        if "S7_v6b넘는지_판정" in s:
+        if "S6_SVS시험" in s:
             break
-        chain_on = C4.running("soma_flow.pipeline.run_v8") or C4.running("tts4.") or C4.running("tools.") or C4.running("soma_flow.training.train_speaker")
+        chain_on = C4.running("soma_flow.pipeline.run_v8") or C4.running("soma_flow.training.") or C4.running("soma_flow.evaluation.")
         off = 0 if chain_on else off + 1
         if off >= 6 and "S4_묶기_v8" in s:                     # 체인이 30분 넘게 멈췄지만 V8 모델은 묶여 있음 → 시험은 진행
             C4.log("체인이 멈춰 있지만 S4 묶기가 끝나 인과 개입 시험을 진행합니다"); break

@@ -9,7 +9,7 @@
 | 음표 입구 | `models/speaker.py` | 악보 합성(SVS) 때 음표 높이를 같은 위치에 더함 |
 | flow 디코더 | `models/unified_flow.py`, `models/flow.py` | PitchFlow(음높이 곡선) + MelFlow 본체 12층. 말하기·노래가 본체를 공유 |
 | 노래 입구 | `models/unified_flow.py`, `models/singing.py` | 커버: 원곡 보컬의 Whisper 특징 + RMVPE 음높이 + 몸 벡터(노래 전용 256차원 → 512) + 발성기관 상수 |
-| 보코더 | `models/vocoder.py` | BigVGAN-v2 44.1kHz, flow 출력에 맞춰 이어 학습 |
+| 보코더 | `models/vocoder.py` | BigVGAN-v2 44.1 kHz, flow 출력에 맞춰 이어 학습 |
 
 ## 입력 두 가지
 | | 몸 벡터 | 발성기관 상수 |
@@ -20,21 +20,22 @@
 ## 발성기관 지표 추출 (`articulatory/features.py`, `features_torch.py`)
 128밴드 로그 멜 → 필터뱅크 의사역행렬로 선형 스펙트럼 근사 → 켑스트럼 리프터링(30계수)으로 성도 포락선 분리 → 12차 LPC 포먼트.
 고음 보호: `F1 < 1.4·f0`면 포먼트 무효, `F1 < 2.2·f0`면 H1−H2 무효.
-프레임별 10채널: vtl, F1, F2, F3, h1h2, tilt, aper, nasal, ps, voiced.
+프레임별 10채널: `vtl`, `F1`, `F2`, `F3`, `h1h2`, `tilt`, `aper`, `nasal`, `ps`, `voiced`.
 
 ## 물리 엔진 연결 (`articulatory/physics_bridge.py`)
 물리 엔진(`physics/engine.py`)의 소리는 출력에 쓰지 않습니다. 기준 설정과의 차이만 넘깁니다.
 추정기로 재면 틀어지는 세 채널은 엔진 설정값으로 계산합니다.
 - 성도 길이: 엔진의 실제 성도 길이
 - 비강: 연구개 열림 × 보정 기울기
-- 성대 긴장: 적용된 긴장 × 보정 기울기 (58점, r = −0.74로 측정)
+- 성대 긴장: 적용된 긴장 × 보정 기울기 (58점, `r = −0.74`로 측정)
 
 ## 학습 단계 (`pipeline/run_v8.py`)
 | 단계 | 내용 |
 |---|---|
+| S0b | 693,451개 클립에서 발성기관 지표 추출 및 정규화 통계 계산 |
 | S1 | Speaker 300k. 궤적 30%·기관 입력 15%·몸 벡터 15% 숨김, 디코더 중간층 되맞히기 손실(0.2) |
-| S2 | flow 90k (Speaker 고정). 말하기 + 커버 40% + SVS 20%. 노래 본체·입구는 이전 세대에서 무손실 이식 |
+| S2 | 통합 flow 90k (Speaker 고정). 말하기 + 커버 40% + SVS 20%. 노래 전용 `gemb` 분리 구조 적용 |
 | S3 | MelFlow + BigVGAN 이어 학습 20k. 기관 입력은 상수만 85%, 없음 15% |
 | S4 | safetensors 묶기 |
-| S5~S7 | 벤치마크, SVS 시험곡, 이전 세대 대비 판정 |
-| S8 | 인과 개입 시험 (`evaluation/causal_intervention.py`) |
+| S5~S6 | 말하기·노래 벤치마크 및 SVS 시험곡 생성 |
+| S7 | 인과 개입 시험 (`evaluation/causal_intervention.py`) |
