@@ -13,12 +13,8 @@
 *.wav
 *.flac
 *.mp3
+*.mp4
 *.jsonl
-# 예시 오디오는 공개 허용
-!samples/
-!samples/**
-!samples/**/*.wav
-!samples/**/*.mp3
 # 개인 환경
 *.bak*
 *.log

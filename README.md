@@ -9,18 +9,117 @@
 
 ## 예시 오디오 (Samples)
 
-SOMA Flow V8로 생성한 노래 커버와 말하기·발성기관 제어 샘플입니다. 전체 목록과 문장 원문은 [samples/README.md](samples/README.md)에 정리되어 있습니다.
+SOMA Flow V8로 생성한 **노래 커버**, **말하기 합성**, **발성기관 상수 개입** 샘플입니다. 모든 음성은 44.1 kHz로 생성되었으며, 별도 후처리 없이 모델 출력을 그대로 담았습니다.
 
-### 노래 커버 — 칵테일 사랑 (Cocktail Love)
-- **반주 포함 커버**: [samples/singing/cocktail_love_cover.mp3](samples/singing/cocktail_love_cover.mp3)
-- **보컬 단독**: [samples/singing/cocktail_love_vocal.mp3](samples/singing/cocktail_love_vocal.mp3)
+### 1. 노래 커버 — 칵테일 사랑 (Cocktail Love)
 
-### 말하기 합성
-- 일상 대화: [01_daily_weather.wav](samples/speech/01_daily_weather.wav) · [02_daily_movie.wav](samples/speech/02_daily_movie.wav) · [03_daily_cat.wav](samples/speech/03_daily_cat.wav) · [04_daily_comfort.wav](samples/speech/04_daily_comfort.wav)
-- 어려운 발음 · 잰말놀이: [05_tongue_twister_1.wav](samples/speech/05_tongue_twister_1.wav) · [06_tongue_twister_2.wav](samples/speech/06_tongue_twister_2.wav) · [07_complex_cooking.wav](samples/speech/07_complex_cooking.wav)
+원곡 보컬에서 추출한 음높이(RMVPE)와 발음 특징(Whisper)을 SOMA Flow V8 노래 입구 및 공유 MelFlow 본체로 변환한 결과입니다.
 
-### 발성기관 상수 개입 ("안녕하세요, 오늘도 같이 놀아요.")
-- [기준점 (δ=0)](samples/articulatory/00_baseline.wav) · [성도 길이 −2σ](samples/articulatory/01_vtl_short_m2.wav) · [성도 길이 +2σ](samples/articulatory/02_vtl_long_p2.wav) · [음원 기울기 +2σ](samples/articulatory/03_tilt_bright_p2.wav) · [숨 섞임 +2σ](samples/articulatory/04_aper_breathy_p2.wav) · [비강 +2σ](samples/articulatory/05_nasal_p2.wav)
+<details open>
+<summary><b>반주 포함 완성본 (Stereo)</b></summary>
+
+<!-- 01_cocktail_love_cover.mp4 -->
+*(영상 업로드 예정)*
+
+</details>
+
+<details>
+<summary><b>보컬 단독 (Mono — 음색·발음 확인용)</b></summary>
+
+<!-- 02_cocktail_love_vocal.mp4 -->
+*(영상 업로드 예정)*
+
+</details>
+
+> **저작권 안내**: 위 커버 음원은 연구 결과 시연 목적의 비상업적 예시이며, 원곡의 저작권은 원저작권자에게 있습니다.
+
+### 2. 말하기 합성
+
+기준 음성(`soma`)의 258차원 몸 벡터와 기본 발성기관 조건으로 합성한 일상 대화 및 어려운 발음(잰말놀이·복합 받침) 예시입니다.
+
+<details>
+<summary><b>일상 대화 (4문장)</b></summary>
+
+**01. "오늘 날씨가 정말 맑아서 산책하기 딱 좋은 것 같아요."**
+
+<!-- 03_speech_daily_weather.mp4 -->
+*(영상 업로드 예정)*
+
+**02. "어제 본 영화가 생각보다 훨씬 재미있어서 한 번 더 보고 싶어요."**
+
+<!-- 04_speech_daily_movie.mp4 -->
+*(영상 업로드 예정)*
+
+**03. "고양이가 창문 앞에 앉아서 하루 종일 밖을 구경하고 있어요."**
+
+<!-- 05_speech_daily_cat.mp4 -->
+*(영상 업로드 예정)*
+
+**04. "천천히 해도 괜찮으니까 너무 걱정하지 마세요."**
+
+<!-- 06_speech_daily_comfort.mp4 -->
+*(영상 업로드 예정)*
+
+</details>
+
+<details>
+<summary><b>어려운 발음 · 잰말놀이 (3문장)</b></summary>
+
+**05. "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 장 공장장이에요."**
+
+<!-- 07_speech_tongue_twister_1.mp4 -->
+*(영상 업로드 예정)*
+
+**06. "경찰청 철창살은 외철창살이고 검찰청 철창살은 쌍철창살이에요."**
+
+<!-- 08_speech_tongue_twister_2.mp4 -->
+*(영상 업로드 예정)*
+
+**07. "닭볶음탕에 넓적한 당면을 넣었더니 국물이 걸쭉하게 졸아들었어요."**
+
+<!-- 09_speech_complex_cooking.mp4 -->
+*(영상 업로드 예정)*
+
+</details>
+
+### 3. 발성기관 상수 개입 비교
+
+몸 벡터와 시드를 고정한 상태에서 같은 문장(**"안녕하세요. 해당 프로젝트의 이름은 SOMA Flow입니다."**)에 대해 발성기관 상수 **1개만 ±2σ** 변경해 합성한 비교 샘플입니다.
+
+<details>
+<summary><b>기준점 및 5가지 개입 비교 (6개)</b></summary>
+
+**00. 기준점 (δ = 0)**
+
+<!-- 10_artic_baseline.mp4 -->
+*(영상 업로드 예정)*
+
+**01. 성도 길이 (vtl) −2σ** — 공명관을 짧게
+
+<!-- 11_artic_vtl_short_m2.mp4 -->
+*(영상 업로드 예정)*
+
+**02. 성도 길이 (vtl) +2σ** — 공명관을 길게
+
+<!-- 12_artic_vtl_long_p2.mp4 -->
+*(영상 업로드 예정)*
+
+**03. 음원 기울기 (tilt) +2σ** — 고역 에너지 증가(밝게)
+
+<!-- 13_artic_tilt_bright_p2.mp4 -->
+*(영상 업로드 예정)*
+
+**04. 숨 섞임 (aper) +2σ** — 비주기 기식 증가
+
+<!-- 14_artic_aper_breathy_p2.mp4 -->
+*(영상 업로드 예정)*
+
+**05. 비강 (nasal) +2σ** — 콧소리 공명 증가
+
+<!-- 15_artic_nasal_p2.mp4 -->
+*(영상 업로드 예정)*
+
+</details>
 
 ## 구조
 
@@ -49,7 +148,6 @@ SOMA Flow V8로 생성한 노래 커버와 말하기·발성기관 제어 샘플
 | `soma_flow/evaluation/` | UTMOS·CER 판정, 인과 개입 시험, 벤치마크, 커버 평가 |
 | `soma_flow/pipeline/` | S0b~S7 학습·평가 체인 |
 | `soma_flow/export/` | safetensors 묶기 |
-| `samples/` | SOMA Flow V8 노래 커버·말하기·발성기관 제어 예시 오디오 |
 | `docs/` | 구조, 데이터 카드, 결과, 알려진 한계 |
 
 ## 실행 위치 설정
