@@ -4,13 +4,16 @@
 
 | 구성 요소 | 쓰는 곳 | 출처 |
 |---|---|---|
-| BigVGAN-v2 (44.1kHz, 128밴드) | 보코더, 판별기 | NVIDIA, `github.com/NVIDIA/BigVGAN` → `third_party/BigVGAN` |
-| Whisper large-v3-turbo | CER 판정, 커버 발음 특징 | OpenAI |
-| UTMOS (`utmos22_strong`, SpeechMOS v1.2.0) | 자동 음질 예측 | tarepan/SpeechMOS |
-| ECAPA 화자 임베딩 | 화자 유사도 측정 | SpeechBrain |
-| HuBERT (chinese-hubert-base) | 의미 단위 보조 정답 | → `$SOMA_EXT_ROOT` |
-| RMVPE | 노래 음높이 추출 | → `$SOMA_EXT_ROOT` |
-| MelBand Roformer, Demucs | 보컬 분리 | → `$SOMA_EXT_ROOT` |
+| BigVGAN-v2 (44.1kHz, 128밴드) | 보코더, 판별기 | NVIDIA (`github.com/NVIDIA/BigVGAN`, Lee et al., ICLR 2023) |
+| Whisper large-v3-turbo | CER 판정, 커버 발음 특징 | OpenAI (`openai/whisper-large-v3-turbo`, Radford et al., ICML 2023) |
+| UTMOS (`utmos22_strong`, SpeechMOS v1.2.0) | 자동 음질 예측 | tarepan/SpeechMOS (Saeki et al., Interspeech 2022) |
+| ECAPA-TDNN 화자 임베딩 | 화자 유사도 측정 | SpeechBrain (`speechbrain/spkrec-ecapa-voxceleb`) |
+| HuBERT (`chinese-hubert-base`) | 의미 단위 보조 정답 | TencentGameMate (`github.com/TencentGameMate/chinese_speech_pretrain`) |
+| RMVPE | 노래 음높이 추출 | RMVPE (코드 내 `Applio`, `github.com/IAHispano/Applio` 구현·가중치 연동) |
+| MelBand Roformer | 고품질 보컬 분리·잔향 제거 | `audio-separator` 기반 MelBand Roformer / BS-Roformer 체크포인트 |
+| Demucs (`htdemucs_ft`) | 보컬 분리 | Meta Research (Rouard et al., ICASSP 2023) |
+
+> **배치 경로 안내**: 실행 시 BigVGAN 소스는 `third_party/BigVGAN`에, 로컬 외부 모델은 `SOMA_EXT_ROOT` 환경변수 경로(기본 `./external`, `soma_flow/paths.py` 참고)에 두고 사용합니다.
 
 ## 참고한 방법
 - Kelly & Lochbaum (1962), Rosenberg (1971): 성도 관 모델, 성문 파형
