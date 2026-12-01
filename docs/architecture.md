@@ -37,7 +37,7 @@
 | S2 | 통합 flow 90k (Speaker 고정). 말하기 + 커버 40% + SVS 20%. 노래 전용 `gemb` 분리 구조 적용 |
 | S3 | MelFlow + BigVGAN 이어 학습 20k. 기관 입력은 상수만 85%, 없음 15% |
 | S4 | safetensors 묶기 |
-| S5~S6 | 말하기·노래 벤치마크 및 SVS 시험곡 생성 |
+| S5-S6 | 말하기·노래 벤치마크 및 SVS 시험곡 생성 |
 | S7 | 인과 개입 시험 (`evaluation/causal_intervention.py`). 연구 실행 기록에는 판정 단계 뒤의 S8로 남아 있습니다 |
 
 > S1·S2는 연구에서 이전 세대 체크포인트에서 이어 학습했습니다(README의 재현성 안내 참고). `unified_flow.py`의 환경변수 기본값은 이전 설정이며, 최종 설정은 `run_v8.py`의 `ENV`가 덮어씁니다.
