@@ -25,7 +25,7 @@ UTMOS는 사람 평가로 학습한 자동 예측값(`utmos22_strong`, 1-5점), 
 
 ## 3. 노래 커버 평가 (SOMA-Flow, ういこうせん 265.8초 · 2초 구간 122개 기준)
 
-> 현재 공개된 추론 파이프라인(`synthesis/cover.py` 기본값 `--ckpt gen:v8`, 6초 창 · 멜 공간 이어붙이기 · 유성 섬 `clean_f0`)으로 측정한 값입니다. 음정은 RMVPE, 음질은 `utmos22_strong`, 화자 뒤집힘은 `evaluation/cover_flip.py`(ECAPA 2초 창 122개, 기준 음성 = 다른 곡 SOMA-Flow 커버들의 평균 임베딩), 가사는 결정론적 Whisper(`large-v3-turbo`, `temperature=0.0`, 8초 창) 기준이며, CER은 짧은 추임새 창의 극단치를 막기 위해 창별 상한 1.0(`cap1`)과 중앙값을 함께 표기합니다.
+> 현재 공개된 추론 파이프라인(`synthesis/cover.py` 기본값 `--ckpt gen:v8`, 6초 창 · 멜 공간 이어붙이기 · 유성 섬 `clean_f0`)으로 측정한 값입니다. 음정은 RMVPE, 음질은 `utmos22_strong`, 화자 뒤집힘은 `evaluation/cover_flip.py`와 같은 판정 방식의 별도 평가 스크립트(ECAPA 2초 창 122개, 기준 음성 = 저장된 SOMA-Flow 커버 보컬들의 평균 임베딩, 시험곡을 따로 제외하지 않음), 가사는 결정론적 Whisper(`large-v3-turbo`, `temperature=0.0`, 8초 창) 기준이며, CER은 짧은 추임새 창의 극단치를 막기 위해 창별 상한 1.0(`cap1`)과 중앙값을 함께 표기합니다.
 
 | 지표 | 값 |
 |---|---:|
