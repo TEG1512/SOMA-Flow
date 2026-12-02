@@ -22,4 +22,4 @@ transformers
 openai-whisper
 speechbrain
 demucs
-# BigVGAN 은 pip 패키지가 아니라 저장소를 third_party/BigVGAN 에 받습니다 (README 참고)
+# BigVGAN 은 pip 패키지가 아니라 저장소를 third_party/BigVGAN 에 받습니다 (THIRD_PARTY.md 참고)
