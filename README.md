@@ -1,6 +1,6 @@
-# SOMA-Flow — 발성기관을 좌표로 삼은 음성 합성
+# SOMA Flow — 발성기관을 좌표로 삼은 음성 합성
 
-> **SOMA-Flow** = **S**peaker-**O**wned **M**orphology & **A**coustic **Flow**
+> **SOMA Flow** = **S**peaker-**O**wned **M**orphology & **A**coustic **Flow**
 
 | 항목 | 내용 |
 |---|---|
@@ -17,11 +17,11 @@
 
 ## 예시 오디오 (Samples)
 
-SOMA-Flow로 생성한 **노래 커버**, **말하기 합성**, **발성기관 상수 개입** 샘플입니다. 모든 음성은 44.1 kHz로 생성되었으며, 말하기·발성기관 개입 샘플은 후처리 없는 모델 출력입니다. 노래 커버는 커버 파이프라인의 음높이 다듬기·믹스 처리를 거쳤고, 반주 포함본은 같은 커버 영상에서 분리한 반주와 합친 결과물입니다. GitHub 재생을 위해 검은 화면 영상(mp4)으로 감쌌습니다.
+SOMA Flow로 생성한 **노래 커버**, **말하기 합성**, **발성기관 상수 개입** 샘플입니다. 모든 음성은 44.1 kHz로 생성되었으며, 말하기·발성기관 개입 샘플은 후처리 없는 모델 출력입니다. 노래 커버는 커버 파이프라인의 음높이 다듬기·믹스 처리를 거쳤고, 반주 포함본은 같은 커버 영상에서 분리한 반주와 합친 결과물입니다. GitHub 재생을 위해 검은 화면 영상(mp4)으로 감쌌습니다.
 
 ### 1. 노래 커버 — 칵테일 사랑 (Cocktail Love)
 
-유튜버 꽃감이의 커버 영상에서 분리한 보컬의 음높이(RMVPE)와 발음 특징(Whisper)을 SOMA-Flow 노래 입구 및 공유 MelFlow 본체로 변환한 결과입니다.
+유튜버 꽃감이의 커버 영상에서 분리한 보컬의 음높이(RMVPE)와 발음 특징(Whisper)을 SOMA Flow 노래 입구 및 공유 MelFlow 본체로 변환한 결과입니다.
 
 <details open>
 <summary><b>반주 포함 완성본 (Stereo)</b></summary>
@@ -83,7 +83,7 @@ https://github.com/user-attachments/assets/da3a6b91-a71f-4f2e-a9db-3189afd34d7a
 
 ### 3. 발성기관 상수 개입 비교
 
-몸 벡터와 시드를 고정한 상태에서 같은 문장(**"안녕하세요. 해당 프로젝트의 이름은 SOMA-Flow입니다."**)에 대해 발성기관 상수 **1개만 ±2σ** 변경해 합성한 비교 샘플입니다.
+몸 벡터와 시드를 고정한 상태에서 같은 문장(**"안녕하세요. 해당 프로젝트의 이름은 SOMA Flow입니다."**)에 대해 발성기관 상수 **1개만 ±2σ** 변경해 합성한 비교 샘플입니다.
 
 <details>
 <summary><b>기준점 및 5가지 개입 비교 (6개)</b></summary>
@@ -169,7 +169,7 @@ python -m soma_flow.pipeline.run_v8                              # S0b → S7
 python -m soma_flow.evaluation.causal_intervention --gen v8      # 인과 개입 시험
 ```
 
-## 주요 결과 (SOMA-Flow)
+## 주요 결과 (SOMA Flow)
 
 | 항목 | 결과 |
 |---|---|
