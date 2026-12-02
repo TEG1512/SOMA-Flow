@@ -1,0 +1,74 @@
+{
+ "song": "칵테일 사랑 (꽃감이 커버 보컬 입력)",
+ "duration_s": 235.59,
+ "settings": {
+  "ckpt": "gen:v8",
+  "key": 0,
+  "takes": 4,
+  "humanize": 1.0,
+  "pitchfix": 1.0,
+  "generated": "2026-11-30"
+ },
+ "notes": [
+  "README 보컬 샘플과 같은 결과물",
+  "화자 기준 평균에 측정 대상 포함",
+  "CER 정답 = 입력 보컬의 Whisper 받아쓰기"
+ ],
+ "result": {
+  "bands": {
+   "0-250": {
+    "n": 1682,
+    "unvoiced": 1.2,
+    "off100": 2.6,
+    "octave": 0.2
+   },
+   "250-400": {
+    "n": 9433,
+    "unvoiced": 0.5,
+    "off100": 0.9,
+    "octave": 0.0
+   },
+   "400-550": {
+    "n": 3289,
+    "unvoiced": 0.2,
+    "off100": 0.6,
+    "octave": 0.0
+   },
+   "550-700": {
+    "n": 205,
+    "unvoiced": 0.0,
+    "off100": 0.0,
+    "octave": 0.0
+   }
+  },
+  "spikes": 0,
+  "all_med_cent": 9.0,
+  "all_off100": 1.05,
+  "all_octave": 0.02,
+  "utmos": 2.049,
+  "lyric_cer": 0.563,
+  "lyric_cer_cap1": 0.324,
+  "lyric_cer_med": 0.25,
+  "hf_vs_orig_db": {
+   "3k": 1.32,
+   "6k": -0.88,
+   "9k": -6.91,
+   "12.5k": -13.14
+  },
+  "contrast": [
+   1.169,
+   1.027,
+   0.616,
+   0.263
+  ],
+  "ecapa": {
+   "flips": 21,
+   "sim_orig": 0.452,
+   "sim_reference": 0.531,
+   "windows": 98
+  },
+  "missing_s": 0.0,
+  "quiet_s": 0.0
+ },
+ "input_vocal_utmos": 1.988
+}
