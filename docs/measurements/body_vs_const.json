@@ -1,0 +1,127 @@
+{
+ "note": "몸 벡터 vs 발성기관 상수 2x2. soma = 예전 기준 프리셋(몸 벡터 soma_body, 상수 = soma 앵커), mean 상수 = 학습 문장 평균(clip_mean_z), mean 몸 = bnorm[0]. 음역 고정 해제, 시드 7, 3문장 평균. measured_clip_sigma = 학습 문장 평균 대비 문장 단위 σ",
+ "texts": [
+  "안녕하세요, 오늘도 같이 놀아요.",
+  "아 에 이 오 우, 천천히 말해 볼게요.",
+  "오늘 날씨가 정말 좋네요!"
+ ],
+ "seed": 7,
+ "register_on": false,
+ "names": [
+  "vtl",
+  "h1h2",
+  "tilt",
+  "aper",
+  "nasal"
+ ],
+ "rows": {
+  "A_soma_body+mean_const": {
+   "input_const_z": [
+    -0.0141,
+    -0.2962,
+    -0.1639,
+    0.0886,
+    -0.0227
+   ],
+   "measured_clip_sigma": [
+    -1.346,
+    1.829,
+    0.43,
+    0.129,
+    -0.466
+   ],
+   "vtl_cm": 11.74,
+   "F1_F2_F3_hz": [
+    593,
+    2064,
+    3824
+   ],
+   "f0_hz": 244.0,
+   "ecapa_vs_C_mean": 0.629,
+   "utmos": 3.573,
+   "cer": 0.0513,
+   "ecapa_vs_B_soma": 0.958
+  },
+  "B_soma_body+soma_const": {
+   "input_const_z": [
+    -0.8015,
+    -0.3332,
+    0.16,
+    0.0538,
+    -0.6808
+   ],
+   "measured_clip_sigma": [
+    -1.473,
+    1.704,
+    0.459,
+    0.299,
+    -0.658
+   ],
+   "vtl_cm": 11.51,
+   "F1_F2_F3_hz": [
+    616,
+    2113,
+    3870
+   ],
+   "f0_hz": 248.1,
+   "ecapa_vs_C_mean": 0.566,
+   "utmos": 3.463,
+   "cer": 0.0513,
+   "ecapa_vs_B_soma": 1.0
+  },
+  "C_mean_body+mean_const": {
+   "input_const_z": [
+    -0.0141,
+    -0.2962,
+    -0.1639,
+    0.0886,
+    -0.0227
+   ],
+   "measured_clip_sigma": [
+    -0.764,
+    0.849,
+    0.388,
+    0.45,
+    -0.065
+   ],
+   "vtl_cm": 12.8,
+   "F1_F2_F3_hz": [
+    574,
+    1952,
+    3584
+   ],
+   "f0_hz": 206.3,
+   "ecapa_vs_C_mean": 1.0,
+   "utmos": 3.81,
+   "cer": 0.0769,
+   "ecapa_vs_B_soma": 0.566
+  },
+  "D_mean_body+soma_const": {
+   "input_const_z": [
+    -0.8015,
+    -0.3332,
+    0.16,
+    0.0538,
+    -0.6808
+   ],
+   "measured_clip_sigma": [
+    -1.347,
+    1.029,
+    0.525,
+    0.654,
+    -0.603
+   ],
+   "vtl_cm": 11.74,
+   "F1_F2_F3_hz": [
+    611,
+    2054,
+    3829
+   ],
+   "f0_hz": 212.6,
+   "ecapa_vs_C_mean": 0.799,
+   "utmos": 3.771,
+   "cer": 0.0,
+   "ecapa_vs_B_soma": 0.863
+  }
+ }
+}
