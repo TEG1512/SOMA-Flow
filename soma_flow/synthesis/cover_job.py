@@ -18,8 +18,9 @@ CK = SING_CKPT_DIR
 OUTS = ('soma_cover.mp3', 'soma_cover.wav', 'soma_vocal.wav', 'soma_cover.mp4', 'soma_cover_thumb.jpg', 'vocals.wav', 'accomp.wav')
 MIME = {'.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.jpg': 'image/jpeg'}
 
-# 목소리 프리셋: (공명 배율, 섞을 가수, 폴더 이름표). 기본 = soma
-VOICES = {"soma": (1.0, "", "soma"), "cute1.06": (1.06, "", "cute1.06"), "cute1.12": (1.12, "", "cute1.12")}
+# 목소리 프리셋: (공명 배율, 섞을 가수, 폴더 이름표, 기준 몸). 기본 = center(학습 데이터 평균 몸 벡터, z=0)
+VOICES = {"center": (1.0, "", "center", "center"), "soma": (1.0, "", "soma", "soma"),
+          "cute1.06": (1.06, "", "cute1.06", "soma"), "cute1.12": (1.12, "", "cute1.12", "soma")}
 
 _LOCK = threading.Lock()
 JOB = dict(state='idle')              # idle | download | cover | done | error | stopped
@@ -109,22 +110,24 @@ ART_NAMES = ['성도 길이', 'H1-H2(성대 긴장)', '목소리 밝기', '숨 �
 
 def _artic_args(o, out):
     """발성 기관 상수(V8 노래 입구) → soma_flow.synthesis.cover 의 --artic 인자.
-    artic_mode: none(입력 없음, 예전 커버와 같음) · soma(소마 기준점) · manual(소마 기준점 + delta 5개, z)
-                · phys(발성 기관 엔진 탭 설정 → 보정 변환, 말하기 phys 모드와 같은 계산)"""
+    artic_mode: none(입력 없음) · center(평균 기준점 0σ, 기본) · soma(예전 소마 기준점) · manual(평균 0σ + delta 5개, z)
+                · phys(발성 기관 엔진 탭 설정 → 평균 기준 보정 변환, 말하기 phys 모드와 같은 계산)"""
     import numpy as np
-    mode = str(o.get('artic_mode') or 'none')
+    mode = str(o.get('artic_mode') or 'center')
     if mode == 'none':
-        return []
+        return ['--artic', 'none']
     if mode == 'phys':
         from soma_flow.articulatory.physics_bridge import phys_const
-        c, info = phys_const(o.get('phys_cfg') or {}, float(o.get('phys_strength', 1.0)))
+        c, info = phys_const(o.get('phys_cfg') or {}, float(o.get('phys_strength', 1.0)), baseline='center')
         if c is None:
             raise RuntimeError('발성 기관 통계(stats.json)가 없어 물리 엔진 설정을 변환할 수 없습니다')
         _log(f"발성 기관 엔진 설정 → 상수 {np.round(c, 3).tolist()} (성도 {info.get('tract_cm')}cm)")
-    else:
+    elif mode == 'soma':
         from soma_flow.articulatory.physics_bridge import soma_anchor
         anc = soma_anchor()
         c = np.zeros(5, np.float32) if anc is None else np.asarray(anc, np.float32)
+    else:
+        c = np.zeros(5, np.float32)
         if mode == 'manual':
             d = np.asarray(o.get('artic_delta') or [0] * 5, np.float32)
             if d.shape != (5,):
@@ -148,17 +151,17 @@ def _work(o):
             dev = pick_dev()
         key = float(o.get('key') or 0)
         fit = o.get('fit') or 'none'
-        ck = o.get('ckpt') or 'singvc_v6c_latest.pt'
-        vname = str(o.get("voice") or "soma")
-        vp = VOICES.get(vname, VOICES["soma"])
+        ck = o.get('ckpt') or 'gen:v8'
+        vname = str(o.get("voice") or "center")
+        vp = VOICES.get(vname, VOICES["center"])
         cks = re.sub(r'[^0-9A-Za-z_.+-]', '', ck.replace('gen:', '').replace('singvc', '').replace('_latest.pt', '').strip('_')) or 'x'
-        vtag = "_raw258" if vname == "raw" else ("" if vp[2] == "soma" else "_" + vp[2])
+        vtag = "_raw258" if vname == "raw" else "_" + vp[2]
         tag = f"{cks}_k{key:+g}_{fit}" + ("" if (o.get("backing") or "soma") == "soma" else "_bk" + o.get("backing")) + vtag
-        am = str(o.get('artic_mode') or 'none')
+        am = str(o.get('artic_mode') or 'center')
         if am != 'none':
             import hashlib
             sig = json.dumps([am, o.get('artic_delta'), o.get('phys_cfg'), o.get('phys_strength')], sort_keys=True, default=str)
-            tag += f"_art{am}" + ("" if am == "soma" else hashlib.md5(sig.encode()).hexdigest()[:6])
+            tag += f"_art{am}" + ("" if am in ("soma", "center") else hashlib.md5(sig.encode()).hexdigest()[:6])
         out =os.path.join(COVERS, f'yt_{vid}_{tag}')
         JOB.update(out=out, name=os.path.basename(out), dev=dev)
         os.makedirs(out, exist_ok=True)
@@ -176,7 +179,8 @@ def _work(o):
             os.remove(vz)
         JOB['viz'] = vz
         cmd = [PY, '-u', '-m', 'soma_flow.synthesis.cover', song, '--ckpt', ck, '--dev', dev, '--key', str(key), '--fit', fit,
-               '--sep', o.get('sep') or 'hq', '--backing', o.get('backing') or 'soma', '--cute', str(vp[0]), '--body-mix', vp[1], '--out', out,
+               '--sep', o.get('sep') or 'hq', '--backing', o.get('backing') or 'soma',
+               '--body-base', vp[3], '--cute', str(vp[0]), '--body-mix', vp[1], '--out', out,
                '--takes', str(int(o.get('takes', 4))), '--humanize', str(float(o.get('humanize', 0))),
                '--pitchfix', str(float(o.get('pitchfix', 0))), '--automix', str(float(o.get('automix', 1))),
                '--human-feel', str(float(o.get('human_feel', 1))), '--video', '1' if o.get('video') else '0',

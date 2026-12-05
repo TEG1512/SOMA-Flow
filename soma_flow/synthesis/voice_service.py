@@ -89,6 +89,7 @@ class Neural:
         self.gen = None
         self.info = {}
         self._base = None
+        self._center = None
         self._spk = None
         self._tref = None
         self._talker = None
@@ -149,6 +150,25 @@ class Neural:
             self.dev = None
 
     # ── 몸 벡터 ──
+    def center_vec(self):
+        """학습 데이터 전체 평균 몸 벡터 (258차원, 정규화 후 정확히 z=0, ~233Hz)."""
+        if self.v is not None:
+            return self.v.bnorm[0].detach().cpu().numpy().astype(np.float32)
+        if self._center is None:
+            import torch
+            from soma_flow.synthesis.checkpoints import base as _base
+            cands = [_base(), os.path.join(CK, 'base_v8.pt'), os.path.join(CK, 'base_for_flow.pt')]
+            for cp in cands:
+                if cp and os.path.exists(cp):
+                    s = torch.load(cp, map_location='cpu', weights_only=False)
+                    if 'bnorm' in s:
+                        b0 = s['bnorm'][0]
+                        self._center = (b0.detach().cpu().numpy() if hasattr(b0, 'detach') else np.asarray(b0)).astype(np.float32)
+                        break
+            if self._center is None:
+                self._center = self.base_vec()
+        return self._center.copy()
+
     def base_vec(self):
         if self._base is None:
             if os.path.exists(BASE_NPY):
@@ -167,48 +187,63 @@ class Neural:
         return out
 
     def body_vec(self, b):
-        """b: {mode: soma|custom|speaker, k, f0, sd, speaker, mix} → 258차원 원시 몸 벡터, 설명"""
+        """b: {mode: center|soma|custom|speaker|raw|phys|artic, ...} → 258차원 원시 몸 벡터, 설명.
+        기본값: mode='center'(학습 데이터 평균 몸 벡터, 정규화 후 z=0)."""
         from soma_flow.synthesis.infer import soma_body_raw
         from soma_flow.data.nonverbal import warp_mel
-        mode = (b or {}).get('mode', 'soma')
+        mode = (b or {}).get('mode', 'center')
+        if mode in ('center', 'mean'):
+            v = self.center_vec()
+            return v, dict(mode='center', f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3))
         if mode == 'raw':                      # 실제 258차원 원값을 그대로
             v = np.asarray(b.get('vec') or [], np.float32)
             if v.shape != (258,):
                 raise ValueError(f'몸 벡터 원값은 258개여야 합니다(받은 {v.size}개)')
             return v, dict(mode='raw', f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3))
-        if mode == 'sing_preset':              # 노래 커버 프리셋(기본 소마 · 공명 배율 등)의 실제 258차원 값
+        if mode == 'sing_preset':              # 노래 커버 프리셋(center · soma 등)의 실제 258차원 값
             from soma_flow.synthesis.cover import cute_body
             from soma_flow.synthesis.cover_job import VOICES
-            vp = VOICES.get(str(b.get('voice') or 'soma'), VOICES['soma'])
+            vkey = str(b.get('voice') or 'center')
+            if vkey == 'center':
+                v = self.center_vec()
+                return v, dict(mode='sing_preset', voice='center', f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3))
+            vp = VOICES.get(vkey, VOICES['center'])
             v = np.asarray(cute_body(soma_body_raw(), vp[0], vp[1]), np.float32)
             return v, dict(mode='sing_preset', voice=vp[2], f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3))
-        if mode == 'phys':                     # 발성 기관 탭 설정 → 물리 합성 → 몸 벡터 변화량을 소마에 더함
-            return self.phys_body(b.get('cfg') or {}, float(b.get('strength', 1.0)), str(b.get('text') or ''))
-        if mode == 'artic':                    # V8: 몸은 소마, 발성 기관 상수만 직접 (소마 앵커 + delta 또는 const 그대로, z)
-            from soma_flow.articulatory.physics_bridge import soma_anchor
+        if mode == 'phys':                     # 발성 기관 탭 설정 → 물리 합성 → 몸 벡터 변화량을 기준(기본 평균)에 더함
+            return self.phys_body(b.get('cfg') or {}, float(b.get('strength', 1.0)), str(b.get('text') or ''),
+                                  baseline=str(b.get('baseline') or 'center'))
+        if mode == 'artic':                    # V8: 기본 baseline='center'(평균 몸 + 0σ), 'soma' 지정 시 소마 몸 + 소마 앵커
+            baseline = str(b.get('baseline') or 'center')
             if b.get('const') is not None:
                 c = np.asarray(b['const'], np.float32)
-            else:
+            elif baseline == 'soma':
+                from soma_flow.articulatory.physics_bridge import soma_anchor
                 anc = soma_anchor()
                 c = (np.zeros(5, np.float32) if anc is None else anc) + np.asarray(b.get('delta') or [0] * 5, np.float32)
+            else:
+                c = np.asarray(b.get('delta') or [0] * 5, np.float32)
             if c.shape != (5,):
                 raise ValueError('발성 기관 상수는 5개(성도 길이·H1-H2·기울기·숨 섞임·비강)여야 합니다')
             c = np.clip(c, -4, 4)
-            return soma_body_raw(), dict(mode='artic', artic_const=[round(float(x), 4) for x in c])
+            bv = soma_body_raw() if baseline == 'soma' else self.center_vec()
+            return bv, dict(mode='artic', baseline=baseline, f0=round(float(np.exp(bv[256])), 1), sd=round(float(bv[257]), 3),
+                            artic_const=[round(float(x), 4) for x in c])
         if mode == 'soma':
-            return soma_body_raw(), dict(mode='soma')
+            v = soma_body_raw()
+            return v, dict(mode='soma', f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3))
         if mode == 'speaker' and b.get('speaker'):
             self.speakers()
             src = self._spk.get(b['speaker'])
             if src is None:
                 raise ValueError(f"학습 화자 {b['speaker']} 의 몸 벡터가 없습니다")
             mix = float(b.get('mix', 1.0))
-            src = self.base_vec() * (1 - mix) + src * mix
+            src = self.center_vec() * (1 - mix) + src * mix
         else:
-            src = self.base_vec()
-        k = float(b.get('k', 1.22))
-        mm = warp_mel(np.stack([src[:128], src[128:256]]).astype(np.float64), k)
-        f0 = float(b.get('f0', 340.0))
+            src = self.center_vec()
+        k = float(b.get('k', 1.0))
+        mm = warp_mel(np.stack([src[:128], src[128:256]]).astype(np.float64), k) if abs(k - 1.0) > 1e-6 else np.stack([src[:128], src[128:256]])
+        f0 = float(b.get('f0', float(np.exp(src[-2]))))
         sd = float(b.get('sd', float(src[-1])))
         vec = np.concatenate([mm[0], mm[1], [np.log(max(f0, 40.0)), max(sd, .01)]]).astype(np.float32)
         return vec, dict(mode=mode, k=k, f0=f0, sd=sd, speaker=b.get('speaker'))
@@ -232,25 +267,29 @@ class Neural:
         mm = m[:n][v]; lf = np.log(f0[:n][v])
         return np.concatenate([mm.mean(0), mm.std(0), [lf.mean(), lf.std()]]).astype(np.float32)
 
-    def phys_body(self, cfg, strength=1.0, text=''):
-        """소마 + strength × (지금 기관 설정의 몸 벡터 − 소마 기본 기관 설정의 몸 벡터).
-        물리 합성음의 '합성 질감'은 두 값에 똑같이 들어 있어 빠지고, 기관을 바꾼 효과만 남는다."""
+    def phys_body(self, cfg, strength=1.0, text='', baseline='center'):
+        """기준 몸 벡터 + strength × (지금 기관 설정의 몸 벡터 − 기준 기관 설정의 몸 벡터).
+        baseline='center'(기본): 학습 평균 몸(bnorm[0]) + 평균 물리 기본값(14.3cm·233Hz) + 상수 0σ 기준.
+        baseline='soma'        : 소마 몸 + 소마 물리 기본값(11.5cm·300Hz) + 소마 앵커 기준."""
         from soma_flow.synthesis.infer import soma_body_raw
-        key = text or self.PHYS_TEXT
+        base_key = 'soma' if baseline == 'soma' else 'center'
+        key = (text or self.PHYS_TEXT, base_key)
         if getattr(self, '_phys_ref', None) is None or self._phys_ref[0] != key:
-            self._phys_ref = (key, self._phys_vec({'base': 'soma'}, text))
+            ref_cfg = {'base': 'soma'} if base_key == 'soma' else {'base': 'default'}
+            self._phys_ref = (key, self._phys_vec(ref_cfg, text))
         cur = self._phys_vec(cfg, text)
         ac, acinfo = None, {}
-        try:                                    # 보정된 발성 기관 상수(소마 앵커 + 차분, vtl·비강은 물리 값 기반) → V8 입구
+        try:                                    # 보정된 발성 기관 상수(기본 0σ + 차분, vtl·비강·긴장은 물리 값 기반) → V8 입구
             from soma_flow.articulatory.physics_bridge import phys_const
-            c, acinfo = phys_const(cfg, strength, text or self.PHYS_TEXT)
+            c, acinfo = phys_const(cfg, strength, text or self.PHYS_TEXT, baseline=base_key)
             ac = None if c is None else [round(float(x), 4) for x in c]
         except Exception as e:
             acinfo = dict(error=str(e))
         d = cur - self._phys_ref[1]
-        v = soma_body_raw().astype(np.float32) + strength * d
+        base_b = soma_body_raw().astype(np.float32) if base_key == 'soma' else self.center_vec()
+        v = base_b + strength * d
         v[257] = max(float(v[257]), .01)
-        return v, dict(mode='phys', strength=strength, f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3),
+        return v, dict(mode='phys', baseline=base_key, strength=strength, f0=round(float(np.exp(v[256])), 1), sd=round(float(v[257]), 3),
                        delta_timbre=round(float(np.abs(d[:256]).mean()), 4), delta_f0_st=round(float(12 * d[256] / np.log(2)), 2),
                        artic_const=ac, artic_info=acinfo, artic_names=['성도 길이', 'H1-H2(성대 열림)', '음원 기울기', '숨 섞임', '비강'])
 
@@ -263,7 +302,7 @@ class Neural:
             for i, t in enumerate(TIMBRE_REF_LINES[:6]):
                 torch.manual_seed(1000 + i)
                 self._one(t, dict(o, timbre_lock=0, sharpen=True, clean=True, emotion='neutral', intensity=1, style='anime',
-                                  dur_temp=.6, pitch_temp=.8, pitch_range=1.6, body=dict(mode='soma')), collect=acc)
+                                  dur_temp=.6, pitch_temp=.8, pitch_range=1.6, body=dict(mode='center')), collect=acc)
             self._tref = torch.cat(acc, 1).mean(1).float().cpu().numpy()
         return self._tref
 
@@ -302,10 +341,10 @@ class Neural:
                                                        dur_flow=v.dur_flow if o.get('dur_flow', True) else None,
                                                        stretch=stch if o.get('stretch', True) else None,
                                                        dur_temp=float(o.get('dur_temp', .6)))
-                reg = o.get('register_on', True)
+                reg = o.get('register_on', False)
                 y, f0v = v.flow.sample(mu, h, g, pad, kind, inp, nfe, temp, pitch_temp=float(o.get('pitch_temp', .8)),
                                        pitch_range=float(o.get('pitch_range', 1.6)),
-                                       register_hz=float(o.get('register_hz', 285.)) if reg else None,
+                                       register_hz=float(o.get('register_hz', 233.)) if reg else None,
                                        register_keep=float(o.get('register_keep', .2)),
                                        register_max_st=float(o.get('register_max_st', 2.)))
                 voiced = (f0v[0] > 1).cpu().numpy()

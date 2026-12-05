@@ -448,10 +448,17 @@ def run(a):
             raise ValueError(f"--body-json 은 258차원 배열이어야 합니다(받은 {rb.shape})")
         print(f"   목소리: 258차원 몸 벡터 원값 직접 사용 (f0={float(np.exp(rb[256])):.1f}Hz, sd={float(rb[257]):.3f})", flush=True)
     else:
-        rb = soma_body_raw("cpu")
+        if getattr(a, "body_base", "center") == "soma":
+            rb = soma_body_raw("cpu")
+        else:
+            import soma_flow.training.singing_data as _T
+            _s, _ = _T.load_norms()
+            rb = _s["bnorm"][0].detach().cpu().numpy().astype(np.float32)
         if a.cute != 1.0 or a.body_mix:
             rb = CV.cute_body(rb, a.cute, a.body_mix)
-            print(f"   목소리: 공명 x{a.cute:g}" + (f" · 섞은 가수 {a.body_mix}" if a.body_mix else ""), flush=True)
+            print(f"   목소리({getattr(a, 'body_base', 'center')}): 공명 x{a.cute:g}" + (f" · 섞은 가수 {a.body_mix}" if a.body_mix else ""), flush=True)
+        else:
+            print(f"   목소리: {getattr(a, 'body_base', 'center')} 기준 (f0={float(np.exp(rb[256])):.1f}Hz, sd={float(rb[257]):.3f})", flush=True)
     cv = Converter(a, dev, rb)
     n = max(1, a.takes)
     use_mel_bestof = (n > 1) and bool(getattr(a, "mel_stitch", 1)) and (getattr(a, "bestof", "mel") == "mel")
@@ -600,6 +607,7 @@ def run(a):
     json.dump(dict(settings={k: v for k, v in st.items()}, key=key, inst_shift=inst_shift, song=brief, takes=n,
                    bestof=getattr(a, "bestof", "mel"),
                    humanize=a.humanize, pitchfix=a.pitchfix, automix=a.automix, human_feel=a.human_feel, backing=a.backing,
+                   body_base=getattr(a, "body_base", "center"), artic=getattr(a, "artic", "center"),
                    cute=a.cute, body_mix=a.body_mix, ckpt=a.ckpt,
                    win=getattr(a, "win", 6.0), mel_stitch=getattr(a, "mel_stitch", 1), full_cont=getattr(a, "full_cont", 1),
                    solver=getattr(a, "solver", "euler"), sway=getattr(a, "sway", 0.0), sharpen=getattr(a, "sharpen", 0.0),

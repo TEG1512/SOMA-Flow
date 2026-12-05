@@ -53,8 +53,9 @@ def plan(syls):
     return text, dur, mid, has
 
 
-def sing_score(V, syls, emotion="neutral", style="anime", pitch_temp=0.6):
-    """V: soma_flow.synthesis.infer.Voice (Speaker8 를 읽은 세대). syls: [(음절, MIDI, 초)]"""
+def sing_score(V, syls, emotion="neutral", style="anime", pitch_temp=0.6, pitch_range=1.0, register_hz=None):
+    """V: soma_flow.synthesis.infer.Voice (Speaker8 를 읽은 세대). syls: [(음절, MIDI, 초)]
+    말하기용 음역 고정·억양 확대(pitch_range=1.6)·문장 분할·비언어 치환·대화 문맥을 끄고 악보 음표를 따른다."""
     from soma_flow.models.speaker import ProsodySampler8, note_vec
     M = V.M
     if not hasattr(M, "note"):
@@ -65,7 +66,9 @@ def sing_score(V, syls, emotion="neutral", style="anime", pitch_temp=0.6):
     orig = V.dur_flow
     try:
         V.dur_flow = samp = ProsodySampler8(M, fixed_dur=torch.from_numpy(dur)[None].to(dev))
-        y = V.synth(text, emotion=emotion, style=style, pitch_temp=pitch_temp)
+        y = V.synth(text, emotion=emotion, style=style, pitch_temp=pitch_temp,
+                    pitch_range=pitch_range, register_hz=register_hz, register_keep=1.0,
+                    split=False, nv=False, use_ctx=False)
         if not getattr(samp, "fixed_used", False):     # 합성 쪽 음소 수가 악보와 다르면 음표·길이가 조용히 무시되고 '말하기'가 된다
             raise RuntimeError(f"악보 음소 {len(dur)}개와 합성 음소 수가 달라 음표가 적용되지 않았습니다: {text!r}")
     finally:

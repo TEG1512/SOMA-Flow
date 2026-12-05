@@ -1,0 +1,24 @@
+{
+ "baseline": "center",
+ "register_on": false,
+ "artic_const": [
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "n_speakers": 321,
+ "eer_threshold": 0.731,
+ "eer": 0.0,
+ "max_sim": 0.7064,
+ "n_over_thr": 0,
+ "self_split": 0.9318,
+ "top5_sims": [
+  0.7064,
+  0.7037,
+  0.695,
+  0.6763,
+  0.6756
+ ]
+}

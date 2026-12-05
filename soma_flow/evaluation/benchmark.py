@@ -34,6 +34,8 @@ def worker(gen, dev, out):
     import torch
     from soma_flow.synthesis.infer import Voice
     v = Voice(dev)
+    if hasattr(v.M, "artic"):
+        v.M._artic_const = [0.0, 0.0, 0.0, 0.0, 0.0]
     os.makedirs(out, exist_ok=True)
     meta = []
     for i, (t, e) in enumerate(LINES):

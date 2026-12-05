@@ -1,9 +1,8 @@
-"""소마 목소리 v2 합성: 문장 → 말하는 법 모델 → 멜 → BigVGAN → 파형.
+"""SOMA Flow 말하기 합성: 문장 → Speaker → flow 디코더 → BigVGAN → 파형.
 
-음색 = 소마 몸 벡터(soma_body.json). 음높이가 높은 여성 화자 40명의 평균 몸 벡터에서 출발해, 성도 11.5cm 에 맞춰
-공명을 1.22배 옮기고 음높이를 340Hz 로 설정한 값이다. 특정 화자 한 명의 벡터를 그대로 쓰지 않는다.
-soma_body.json 이 없을 때만 물리 엔진(기본 성도 11.5cm·성대 300Hz)이 낸 소리에서 유성 멜 통계와 음높이를 재서 대신 쓴다.
-REGISTER_HZ(285Hz)는 몸 벡터의 음높이가 아니라 말하기 출력의 음역을 맞추는 값이다. 학습 범위를 크게 벗어나면 소리가 망가지므로 정규화 값을 ±CLAMP 로 묶는다."""
+기본 음색 = 학습 데이터 전체 평균 몸 벡터(center, bnorm[0], 정규화 후 z=0, 기본 음높이 ~233Hz) · 음역 고정 해제(REGISTER_HZ=None).
+예전 기준 프리셋(default_body='soma')은 여성 화자 40명 평균에서 성도 11.5cm·340Hz로 설계한 soma_body.json 및 SOMA_REGISTER_HZ(285Hz)를 쓴다.
+학습 범위를 크게 벗어나면 소리가 망가지므로 정규화 값을 ±CLAMP 로 묶는다."""
 import json
 import os
 from soma_flow.paths import REPO_ROOT, CKPT_DIR, workdir
@@ -22,7 +21,8 @@ SOMA_BODY = os.path.join(HERE, "soma_body.json")
 CLAMP = 2.5
 SHARPEN_GAIN = [1.0, 1.0, 1.37, 1.5]
 TIMBRE_LOCK = 0.0      # 음색 고정 세기(0=끔). 감정·억양으로 흔들리는 공명 포락선을 소마 기준 포락선 쪽으로 당긴다(음높이·억양은 그대로)
-REGISTER_HZ = 285.0    # 소마 기본 음역(애니체·중립 문장 중앙값 실측)
+REGISTER_HZ = None        # 기본값: 음역 고정 해제 (학습 평균 몸 벡터 ~233Hz 기준, 개입·조절 시 음높이 왜곡 방지)
+SOMA_REGISTER_HZ = 285.0  # 예전 소마 프리셋 전용 기본 음역(애니체·중립 문장 중앙값 실측)
 REGISTER_KEEP = 0.2    # 감정에 따른 음역 이동 중 남길 비율(1=그대로, 0=항상 같은 높이)
 REGISTER_MAX_ST = 2.0
 ANATOMY = None         # 몸 치수(tts2/anatomy.py). None 이면 끔  # 그래도 기본 음역에서 벗어날 수 있는 최대 반음
@@ -46,6 +46,12 @@ def timbre_anchor(m, voiced, ref, alpha, lo=14):
     return m + alpha * d[:, None] * vm[None]     # 멜 대역별 배음 선명화 배율(사람/소마 측정값)
 SOMA_LINES = ["안녕하세요, 저는 소마예요.", "오늘 날씨가 정말 좋네요.", "아이 우유 오이 이모 아빠 엄마",
              "바다 나비 하나 사과 포도", "같이 놀이터에 갈래?", "고마워, 정말 행복해!", "이 노래를 들어 보세요."]
+
+
+def center_body_raw(bnorm):
+    """학습 데이터 전체 평균 몸 벡터 (258차원, 정규화 후 정확히 z=0, 기본 음높이 ~233Hz)."""
+    b0 = bnorm[0]
+    return (b0.detach().cpu().numpy() if hasattr(b0, "detach") else np.asarray(b0)).astype(np.float32)
 
 
 def soma_body_raw(dev="cpu"):
@@ -115,7 +121,7 @@ def synth_with(M, mnorm, bnorm, text, emo=0, inten=0, style=2, dev="cuda:0", bod
                dur_temp=0.8, pitch_temp=0.5, pitch_range=1.0, sharpen=True, timbre_ref=None,
                timbre_lock=TIMBRE_LOCK, _collect=None, register_hz=None, register_keep=1.0,
                register_max_st=2.0, anatomy="default", lang=None):
-    """학습 중 점검과 실제 합성이 같이 쓰는 함수. body_raw=None 이면 소마 몸.
+    """학습 중 점검과 실제 합성이 같이 쓰는 함수. body_raw=None 이면 학습 데이터 평균 몸(bnorm[0]), 'soma' 이면 소마 몸.
     lang: None 이면 글자로 짐작. 한·일·영 밖의 언어는 소리 특징(Speaker3)으로 읽는다."""
     mdev = next(M.parameters()).device
     ip = ipa_extra(text, mdev, lang) if hasattr(M, "feat") else None
@@ -132,7 +138,12 @@ def _synth_with(M, mnorm, bnorm, text, emo, inten, style, dev, body_raw, speed, 
                 temp, clean, dur_flow, dur_temp, pitch_temp, pitch_range, sharpen, timbre_ref, timbre_lock, _collect,
                 register_hz, register_keep, register_max_st, anatomy, lang):
     mdev = next(M.parameters()).device
-    braw = soma_body_raw(str(mdev)) if body_raw is None else body_raw
+    if body_raw is None or (isinstance(body_raw, str) and body_raw in ("center", "mean")):
+        braw = center_body_raw(bnorm)
+    elif isinstance(body_raw, str) and body_raw == "soma":
+        braw = soma_body_raw(str(mdev))
+    else:
+        braw = body_raw
     b = ((torch.as_tensor(braw, device=mdev, dtype=torch.float32) - bnorm[0].to(mdev)) / bnorm[1].to(mdev)).clamp(-CLAMP, CLAMP)[None]
     ids, pos, e, it, st, stch = _cond_tensors(text, emo, inten, style, mdev, lang)
     from soma_flow.models.flow_mel import FlowPair, base_infer2, clean_silence
@@ -175,8 +186,9 @@ def _synth_with(M, mnorm, bnorm, text, emo, inten, style, dev, body_raw, speed, 
 class Voice:
     """방송·연구실에서 쓰는 소마 목소리."""
 
-    def __init__(self, dev=None, ckpt="latest.pt"):
+    def __init__(self, dev=None, ckpt="latest.pt", default_body="center"):
         self.dev = dev or ("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.default_body = default_body
         cp = os.path.join(CK, ckpt)
         if not os.path.exists(cp):           # 처음 읽는 값은 아래에서 세대 기반 파일로 덮어쓴다 → 없으면 기반 파일로 시작
             from soma_flow.synthesis.checkpoints import base as _base
@@ -336,12 +348,18 @@ class Voice:
         return self._tref
 
     # 방송 말투 기본값: 애니체(저자 선택) 말투 + 확률적 리듬 + 살아 있는 억양(음높이 곡선 온도↑)
+    def center_body(self):
+        return center_body_raw(self.bnorm)
+
     def synth(self, text, emotion="neutral", intensity=1, style="anime", speed=1.0, pitch=0., expressive=1.0, energy=0.,
-              dur_temp=0.6, pitch_temp=0.8, pitch_range=1.6, lang=None):
+              dur_temp=0.6, pitch_temp=0.8, pitch_range=1.6, lang=None,
+              register_hz="default", register_keep=None, register_max_st=None, split=True, nv=True, use_ctx=True, body_raw=None):
         """lang: 'vi'·'th'·'cmn'·'fr-fr' 등. None 이면 글자로 짐작(한·일·영·한자·태국 문자·키릴 문자 …).
-        긴 글은 문장 단위(약 7초 이하)로 나눠 말하고 쉼을 두고 잇는다(모델은 13초 안쪽 문장으로만 배웠다)."""
+        긴 글은 문장 단위(약 7초 이하)로 나눠 말하고 쉼을 두고 잇는다(모델은 13초 안쪽 문장으로만 배웠다).
+        body_raw=None 이면 self.default_body(기본 'center'=학습 평균 몸)를 사용.
+        register_hz='default' 이면 기본값(center: None=음역 고정 해제, soma: 285Hz)을 사용."""
         from soma_flow.models.acoustic import EMO7
-        if not getattr(self, "_in_split", False):
+        if split and not getattr(self, "_in_split", False):
             from soma_flow.text.korean import split_long
             pieces = split_long(text)
             if len(pieces) > 1:
@@ -350,7 +368,8 @@ class Voice:
                     out = []
                     for k, (pc, pause) in enumerate(pieces):
                         y = self.synth(pc, emotion, intensity, style, speed, pitch, expressive, energy, dur_temp, pitch_temp,
-                                       pitch_range, lang)
+                                       pitch_range, lang, register_hz=register_hz, register_keep=register_keep,
+                                       register_max_st=register_max_st, split=False, nv=nv, use_ctx=use_ctx, body_raw=body_raw)
                         y = np.asarray(y[0] if isinstance(y, tuple) else y, np.float32)
                         out += [y, np.zeros(int(pause * 44100) if k < len(pieces) - 1 else 0, np.float32)]
                     y = np.concatenate(out)
@@ -358,18 +377,32 @@ class Voice:
                 finally:
                     self._in_split = False
         text = self.readable(text)
-        self.set_context(text)
-        if self.nv_tokens:                                   # 'ㅋㅋ'·'히히'·'하아'·'음…' → 비언어 기호(배운 세대만)
+        prev_ctx = getattr(self.M, "_ctx", None)
+        if use_ctx:
+            self.set_context(text)
+        else:
+            self.M._ctx = None
+        if nv and self.nv_tokens:                                   # 'ㅋㅋ'·'히히'·'하아'·'음…' → 비언어 기호(배운 세대만)
             from soma_flow.text.korean import nv_auto
             text = nv_auto(text)
         e = (emotion or "neutral").lower()
         e = EMO7[e] if self.emo7 and e in EMO7 else e         # 예전 세대는 감정 4종(이름 → 예전 번호)
-        return synth_with(self.M, self.mnorm, self.bnorm, text, e, intensity, style, self.dev,
-                          speed=speed, p_shift=pitch, p_scale=expressive, e_shift=energy, flow=self.flow,
-                          dur_flow=self.dur_flow, dur_temp=dur_temp, pitch_temp=pitch_temp, pitch_range=pitch_range,
-                          timbre_ref=self.timbre_ref() if self.flow is not None and TIMBRE_LOCK > 0 else None,
-                          timbre_lock=TIMBRE_LOCK, register_hz=REGISTER_HZ if REGISTER_KEEP < 1 else None,
-                          register_keep=REGISTER_KEEP, register_max_st=REGISTER_MAX_ST, lang=lang)
+        use_soma = self.default_body == "soma" and body_raw is None
+        default_reg = (SOMA_REGISTER_HZ if use_soma else REGISTER_HZ)
+        reg_hz = (default_reg if (default_reg is not None and REGISTER_KEEP < 1) else None) if register_hz == "default" else register_hz
+        reg_keep = REGISTER_KEEP if register_keep is None else register_keep
+        reg_max_st = REGISTER_MAX_ST if register_max_st is None else register_max_st
+        braw = ("soma" if use_soma else body_raw)
+        try:
+            return synth_with(self.M, self.mnorm, self.bnorm, text, e, intensity, style, self.dev, body_raw=braw,
+                              speed=speed, p_shift=pitch, p_scale=expressive, e_shift=energy, flow=self.flow,
+                              dur_flow=self.dur_flow, dur_temp=dur_temp, pitch_temp=pitch_temp, pitch_range=pitch_range,
+                              timbre_ref=self.timbre_ref() if self.flow is not None and TIMBRE_LOCK > 0 else None,
+                              timbre_lock=TIMBRE_LOCK, register_hz=reg_hz,
+                              register_keep=reg_keep, register_max_st=reg_max_st, lang=lang)
+        finally:
+            if not use_ctx:
+                self.M._ctx = prev_ctx
 
     def readable(self, text):
         """영어를 배우지 않은 세대는 영어 낱말·기호를 한글 소리로 바꿔 읽는다(GPT → 지피티, 100% → 100퍼센트)."""

@@ -164,12 +164,16 @@ def follow_loudness(w, ref, win=0.05):
 
 
 def _artic_arg(a):
-    """--artic / --artic-delta → (5,) z 또는 None"""
+    """--artic / --artic-delta → (5,) z 또는 None.
+    center = 학습 데이터 평균 0σ · soma = 예전 소마 앵커 · JSON 5개 z.
+    --artic-delta 만 주면 기본 기준점(center: 0σ)에 더한다."""
     import json as _j
     v = (a.artic or "none").strip()
     if v == "none" and not a.artic_delta:
         return None
-    if v in ("none", "soma"):
+    if v in ("none", "center", "mean"):
+        c = np.zeros(5, np.float32)
+    elif v == "soma":
         from soma_flow.articulatory.physics_bridge import soma_anchor
         c = soma_anchor()
         c = np.zeros(5, np.float32) if c is None else np.asarray(c, np.float32)
@@ -194,11 +198,13 @@ def main():
     ap.add_argument("--sep", default="hq", choices=["hq", "demucs"])
     ap.add_argument("--fit", default="none", choices=["none", "octave", "semitone"],
                     help="none = 자동 키 변경 안 함(수동 --key 만 적용, 기본) · octave = 옥타브만 자동 · semitone = 반음 자동")
-    ap.add_argument("--cute", type=float, default=1.0, help="소마 몸 벡터의 공명(멜 평균·폭)을 이 배율만큼 높은 주파수로 옮김 = 더 작은 성도(귀엽게). 1.05~1.15 권장")
+    ap.add_argument("--body-base", default="center", choices=["center", "soma"],
+                    help="기준 몸 벡터: center = 학습 데이터 평균(bnorm[0], z=0, 기본) · soma = 예전 소마 프리셋(11.5cm·340Hz)")
+    ap.add_argument("--cute", type=float, default=1.0, help="기준 몸 벡터의 공명(멜 평균·폭)을 이 배율만큼 높은 주파수로 옮김(기본 1.0 = 변경 없음)")
     ap.add_argument("--body-mix", default="", help="몸 벡터에 섞을 학습 가수 '화자:비율' (기본: 비움, 섞지 않음)")
-    ap.add_argument("--body-json", default="", help="258차원 몸 벡터 원값 JSON 파일 경로(지정하면 --cute/--body-mix 대신 이 원값을 그대로 사용)")
-    ap.add_argument("--artic", default="none", help="발성 기관 상수(V8 노래 입구): none = 입력 없음 · soma = 소마 앵커 · JSON 5개 z [성도 길이, H1−H2, 기울기, 숨 섞임, 비강]")
-    ap.add_argument("--artic-delta", default="", help="소마 앵커에 더할 JSON 5개 z (--artic soma 와 함께, 말하기 artic 모드의 delta 와 같음)")
+    ap.add_argument("--body-json", default="", help="258차원 몸 벡터 원값 JSON 파일 경로(지정하면 --body-base/--cute/--body-mix 대신 이 원값을 그대로 사용)")
+    ap.add_argument("--artic", default="center", help="발성 기관 상수(V8 노래 입구): center = 평균 0σ(기본) · none = 입력 없음 · soma = 예전 소마 앵커 · JSON 5개 z")
+    ap.add_argument("--artic-delta", default="", help="기준점(기본 center 0σ)에 더할 JSON 5개 z")
     ap.add_argument("--body-cfg", type=float, default=1.0, help="몸 CFG 배율: 소마 음색 설정을 세게(1 = 끔). 빈 몸을 학습한 v7 노래 모델에서만 작동")
     ap.add_argument("--repair", type=int, default=1, help="Karaoke 분리가 가운데 메인 보컬을 코러스로 잘못 보낸 구간을 메인으로 되돌림(0 = 끔)")
     ap.add_argument("--backing", default="soma", choices=["soma", "drop", "keep"],
@@ -300,10 +306,13 @@ def main():
             raise ValueError(f"--body-json 은 258차원 배열이어야 합니다(받은 {rb.shape})")
         print(f"   목소리: 258차원 몸 벡터 원값 직접 사용 ({a.body_json}, f0={float(np.exp(rb[256])):.1f}Hz)", flush=True)
     else:
-        rb = soma_body_raw("cpu")
+        if getattr(a, "body_base", "center") == "soma":
+            rb = soma_body_raw("cpu")
+        else:
+            rb = bnorm[0].detach().cpu().numpy().astype(np.float32)
         if a.cute != 1.0 or a.body_mix:
             rb = cute_body(rb, a.cute, a.body_mix)
-            print(f"   목소리 귀엽게: 공명 x{a.cute:g}" + (f" · 섞은 가수 {a.body_mix}" if a.body_mix else ""), flush=True)
+            print(f"   목소리({getattr(a, 'body_base', 'center')}): 공명 x{a.cute:g}" + (f" · 섞은 가수 {a.body_mix}" if a.body_mix else ""), flush=True)
     body = {"x": np.asarray(rb, np.float32).tolist()}
     from soma_flow.synthesis.pitch_rmvpe import f0_mel
     vmax = float(np.abs(voc).max())

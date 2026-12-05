@@ -7,7 +7,7 @@
      → 연구개 열림 양(c['vel'] 평균)의 변화 × 보정 기울기(dB/열림)로 바꾼다. 기울기 크기는 실측 sweep 에서, 부호는 "열면 콧소리↑".
   나머지 3개(H1−H2·기울기·숨 섞임)는 실측에서 단조 반응이 확인돼 추정기 값을 쓰되, 합성 질감을 빼기 위해 '차분'만 쓴다.
 
-최종 기관 상수 = 소마 실제 녹음의 기관 상수(앵커) + strength × (지금 설정 − 소마 기본 설정)  [정규화 z, ±4 클리핑]
+최종 기관 상수 = 기준 앵커(기본: 학습 데이터 평균 0σ) + strength × (지금 설정 − 기준 물리 설정)  [정규화 z, ±4 클리핑]
 사용: python -m soma_flow.articulatory.physics_bridge calibrate   (sweep → phys_calib.json, 소마 앵커 → soma_artic.json)
       python -m soma_flow.articulatory.physics_bridge check       (보정 후 단조성 시험)"""
 import argparse
@@ -104,20 +104,29 @@ def delta(cur, ref):
 _REF = {}
 
 
-def phys_const(cfg, strength=1.0, text=TEXT):
-    """물리 탭 설정 → V8 입구에 넣을 기관 상수 (5,) z. 정보 dict 도 함께."""
+def phys_const(cfg, strength=1.0, text=TEXT, baseline="center"):
+    """물리 탭 설정 → V8 입구에 넣을 기관 상수 (5,) z. 정보 dict 도 함께.
+    baseline='center'(기본): 학습 데이터 평균(0σ) + (지금 설정 − 평균 물리 기본 설정) 차분
+    baseline='soma'        : 소마 앵커 + (지금 설정 − 소마 물리 기본 설정) 차분"""
     if AR._stats() is None:
         return None, {}
-    key = text
+    base_key = "soma" if baseline == "soma" else "center"
+    key = (text, base_key)
     if key not in _REF:
-        _REF[key] = measure({'base': 'soma'}, text)
+        ref_cfg = {'base': 'soma'} if base_key == "soma" else {'base': 'default'}
+        _REF[key] = measure(ref_cfg, text)
     ref = _REF[key]
     cur = measure(cfg, text)
     d = delta(cur, ref)
-    anc = soma_anchor()
-    base = anc if anc is not None else ref["z"]
+    if base_key == "center":
+        base = np.zeros(5, np.float32)
+        anc_name = "center_0sigma"
+    else:
+        anc = soma_anchor()
+        base = anc if anc is not None else ref["z"]
+        anc_name = "soma_self" if anc is not None else "phys_ref"
     out = np.clip(base + strength * d, -4, 4)
-    return out, dict(anchor='soma_self' if anc is not None else 'phys_ref', delta=[round(float(x), 3) for x in d],
+    return out, dict(anchor=anc_name, baseline=base_key, delta=[round(float(x), 3) for x in d],
                      tract_cm=round(cur["tract"], 2), vel=round(cur["vel"], 3))
 
 
