@@ -1,0 +1,223 @@
+{
+ "dataset": "KSS Dataset (Kyubyong Park, CC BY-NC-SA 4.0)",
+ "gpu": "RTX 5070 Ti",
+ "sentences": {
+  "easy": 10,
+  "hard": 8,
+  "total": 18
+ },
+ "models": {
+  "soma_v8": "SOMA Flow (약 0.39B, 참조 파형 미사용 · 추출한 몸 벡터 258 + 상수 5만 입력, seed 7, 음역 고정 해제)",
+  "gsv_v2Pro": "GPT-SoVITS v2Pro (약 0.31B, 사전학습 가중치 제로샷 복제, seed 1234)",
+  "qwen3_0.6B": "Qwen3-TTS 0.6B Base (약 1.1B, 사전학습 가중치 제로샷 복제, seed 1234)"
+ },
+ "refs": [
+  {
+   "tag": "K1",
+   "sr": 44100,
+   "dur": 6.63,
+   "energy_above_8k_db": -26.8,
+   "ref_utmos": 3.7173
+  },
+  {
+   "tag": "K2",
+   "sr": 44100,
+   "dur": 6.49,
+   "energy_above_8k_db": -30.1,
+   "ref_utmos": 3.9254
+  },
+  {
+   "tag": "K3",
+   "sr": 44100,
+   "dur": 6.92,
+   "energy_above_8k_db": -27.7,
+   "ref_utmos": 3.9573
+  },
+  {
+   "tag": "K4",
+   "sr": 44100,
+   "dur": 6.24,
+   "energy_above_8k_db": -24.0,
+   "ref_utmos": 3.5646
+  }
+ ],
+ "ref_utmos_mean": 3.7912,
+ "summary": {
+  "soma_v8": {
+   "utmos_easy": 3.7196,
+   "utmos_hard": 3.6424,
+   "cer_easy": 0.0107,
+   "cer_hard": 0.0352,
+   "sim_ref": 0.4544,
+   "self_consist": 0.795,
+   "rtf": 0.1253,
+   "utmos_easy_sd": 0.0148,
+   "utmos_hard_sd": 0.0686,
+   "cer_easy_sd": 0.0035,
+   "cer_hard_sd": 0.0045,
+   "sim_ref_sd": 0.0443,
+   "self_consist_sd": 0.0122,
+   "rtf_sd": 0.0044
+  },
+  "gsv_v2Pro": {
+   "utmos_easy": 3.9567,
+   "utmos_hard": 3.8738,
+   "cer_easy": 0.0162,
+   "cer_hard": 0.061,
+   "sim_ref": 0.6709,
+   "self_consist": 0.8331,
+   "rtf": 0.2102,
+   "utmos_easy_sd": 0.067,
+   "utmos_hard_sd": 0.1041,
+   "cer_easy_sd": 0.0034,
+   "cer_hard_sd": 0.0146,
+   "sim_ref_sd": 0.0155,
+   "self_consist_sd": 0.0063,
+   "rtf_sd": 0.0032
+  },
+  "qwen3_0.6B": {
+   "utmos_easy": 4.1526,
+   "utmos_hard": 3.9629,
+   "cer_easy": 0.0122,
+   "cer_hard": 0.0121,
+   "sim_ref": 0.7608,
+   "self_consist": 0.76,
+   "rtf": 1.8054,
+   "utmos_easy_sd": 0.0323,
+   "utmos_hard_sd": 0.0583,
+   "cer_easy_sd": 0.006,
+   "cer_hard_sd": 0.0035,
+   "sim_ref_sd": 0.0101,
+   "self_consist_sd": 0.0146,
+   "rtf_sd": 0.029
+  }
+ },
+ "per_ref": {
+  "soma_v8": [
+   {
+    "ref": "K1",
+    "utmos_easy": 3.6985,
+    "utmos_hard": 3.7273,
+    "cer_hard": 0.0318,
+    "cer_easy": 0.0167,
+    "sim_ref": 0.4858,
+    "self_consist": 0.7975,
+    "rtf": 0.1327
+   },
+   {
+    "ref": "K2",
+    "utmos_easy": 3.7144,
+    "utmos_hard": 3.687,
+    "cer_hard": 0.0342,
+    "cer_easy": 0.0087,
+    "sim_ref": 0.4205,
+    "self_consist": 0.784,
+    "rtf": 0.1216
+   },
+   {
+    "ref": "K3",
+    "utmos_easy": 3.7383,
+    "utmos_hard": 3.6025,
+    "cer_hard": 0.0428,
+    "cer_easy": 0.0087,
+    "sim_ref": 0.5091,
+    "self_consist": 0.814,
+    "rtf": 0.1227
+   },
+   {
+    "ref": "K4",
+    "utmos_easy": 3.7272,
+    "utmos_hard": 3.5529,
+    "cer_hard": 0.0321,
+    "cer_easy": 0.0087,
+    "sim_ref": 0.4022,
+    "self_consist": 0.7845,
+    "rtf": 0.1242
+   }
+  ],
+  "gsv_v2Pro": [
+   {
+    "ref": "K1",
+    "utmos_easy": 3.941,
+    "utmos_hard": 3.9952,
+    "cer_hard": 0.0519,
+    "cer_easy": 0.0132,
+    "sim_ref": 0.691,
+    "self_consist": 0.8244,
+    "rtf": 0.2149
+   },
+   {
+    "ref": "K2",
+    "utmos_easy": 3.8851,
+    "utmos_hard": 3.9558,
+    "cer_hard": 0.0532,
+    "cer_easy": 0.0169,
+    "sim_ref": 0.6696,
+    "self_consist": 0.8423,
+    "rtf": 0.2088
+   },
+   {
+    "ref": "K3",
+    "utmos_easy": 4.0666,
+    "utmos_hard": 3.7963,
+    "cer_hard": 0.0863,
+    "cer_easy": 0.0132,
+    "sim_ref": 0.6751,
+    "self_consist": 0.8324,
+    "rtf": 0.2108
+   },
+   {
+    "ref": "K4",
+    "utmos_easy": 3.9342,
+    "utmos_hard": 3.7479,
+    "cer_hard": 0.0524,
+    "cer_easy": 0.0214,
+    "sim_ref": 0.6476,
+    "self_consist": 0.8332,
+    "rtf": 0.2063
+   }
+  ],
+  "qwen3_0.6B": [
+   {
+    "ref": "K1",
+    "utmos_easy": 4.1915,
+    "utmos_hard": 4.0561,
+    "cer_hard": 0.009,
+    "cer_easy": 0.0225,
+    "sim_ref": 0.7748,
+    "self_consist": 0.774,
+    "rtf": 1.8242
+   },
+   {
+    "ref": "K2",
+    "utmos_easy": 4.1213,
+    "utmos_hard": 3.9059,
+    "cer_hard": 0.0176,
+    "cer_easy": 0.0087,
+    "sim_ref": 0.765,
+    "self_consist": 0.7654,
+    "rtf": 1.7988
+   },
+   {
+    "ref": "K3",
+    "utmos_easy": 4.1775,
+    "utmos_hard": 3.9673,
+    "cer_hard": 0.009,
+    "cer_easy": 0.0087,
+    "sim_ref": 0.7479,
+    "self_consist": 0.7354,
+    "rtf": 1.8373
+   },
+   {
+    "ref": "K4",
+    "utmos_easy": 4.1202,
+    "utmos_hard": 3.9223,
+    "cer_hard": 0.0128,
+    "cer_easy": 0.0087,
+    "sim_ref": 0.7557,
+    "self_consist": 0.7653,
+    "rtf": 1.7613
+   }
+  ]
+ }
+}
