@@ -17,6 +17,7 @@
 
 ## 참고한 방법
 - Kelly & Lochbaum (1962), Rosenberg (1971): 성도 관 모델, 성문 파형
+- Pink Trombone (Neil Thapen): 물리 발성 엔진(`soma_flow/physics/vocal_tract.py`, `engine.py`)의 성도·비강 분절 관 구조(44/28 분절 비율, 17/44 연구개 분기, 비강 단면 프로파일) 구현에 참고 — 원 코드는 포함하지 않고 Python/Numba로 재작성했으며 공기역학(폐·입안 압력, 소스-성도 상호작용)과 한국어 조음 동작을 추가
 - Guenther et al. (2006): DIVA
 - Ren et al. (2021) FastSpeech 2 · Kim et al. (2020) Glow-TTS (MAS 정렬)
 - Lipman et al. (2023) Flow Matching · Mehta et al. (2024) Matcha-TTS · Peebles & Xie (2023) DiT(AdaLN)
